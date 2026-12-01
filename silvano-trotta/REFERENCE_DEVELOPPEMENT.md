@@ -4,8 +4,11 @@ Généré : 2026-12-01T09:46:17Z
 
 ## Contenu
 
-- `trotta_compil.html` / `index.html` — interface filtrable (origine quote/reply, engagement, enfants)
-- `enrich_origins.py` — rattache le tweet d’origine (`origin`) aux quotes/replies
+- `trotta_compil.html` / `index.html` — onglets **@silvano_trotta** / **@StatChrisCotton** + filtres corpus
+- `data.js` — silvano · `data_statchriscotton.js` — cotton (29 pubs)
+- `children_*.js` (silvano) · `children_cotton_*.js` (cotton)
+- `build_extract_cotton.py` — extraction cotton (CSV + HMPV FULL + tep2022)
+- `enrich_origins.py` — tweet d’origine (`origin`) pour quotes/replies
 - `data.js` — publications + métadonnées corpus
 - `children_{corpus}.js` (+ `.json` / `.json.gz` COVID) — enfants à la demande
 - `publications.csv` — table plate des publications

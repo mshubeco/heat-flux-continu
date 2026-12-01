@@ -35,6 +35,13 @@ header.hero{display:grid;gap:1rem;margin-bottom:1.5rem}
 input[type=search], select{
   border:1px solid var(--line);background:#fff;border-radius:10px;padding:.55rem .7rem;font:inherit;min-width:160px}
 .corpus-tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.65rem}
+.account-tabs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.4rem 0 1rem}
+.account-tab{
+  border:1px solid var(--line); background:#fff; border-radius:12px; padding:.55rem .9rem;
+  cursor:pointer; font:inherit; color:var(--ink); font-weight:600;
+}
+.account-tab[aria-pressed=true]{background:var(--ink); color:#fff; border-color:transparent}
+.account-tab .sub{display:block; font-weight:400; font-size:.8rem; opacity:.75; margin-top:.1rem}
 .tab{border:1px solid var(--line);background:#fff;border-radius:999px;padding:.35rem .75rem;cursor:pointer;font:inherit;color:var(--ink)}
 .tab[aria-pressed=true]{background:var(--accent);color:#fff;border-color:transparent}
 .tab .n{opacity:.8;font-size:.85em;margin-left:.25rem}
@@ -101,13 +108,14 @@ footer{margin-top:2rem;color:var(--muted);font-size:.85rem}
 <div class="wrap">
   <header class="hero">
     <p class="pill">État de situation · publications</p>
-    <h1 class="brand">@silvano_trotta sur sept corpus</h1>
-    <p class="lede">Inventaire exhaustif des publications du compte dans les corpus locaux COVID, TEP, canicule, Ebola, HMPV, Mpox et Hantavirus — avec médias et enfants (RT / réponses / quotes présents dans chaque corpus).</p>
+    <h1 class="brand" id="brandTitle">Publications multi-corpus</h1>
+    <p class="lede" id="lede">Inventaire des publications dans les corpus locaux COVID, TEP, canicule, Ebola, HMPV, Mpox et Hantavirus — avec tweet d’origine, médias, engagements et enfants corpus.</p>
+    <div class="account-tabs" id="accountTabs" role="tablist" aria-label="Compte"></div>
     <div class="meta-row" id="metaRow"></div>
   </header>
 
   <div class="grid-stats" id="stats"></div>
-  <p class="note" id="tepNote"></p>
+  <p class="note" id="accountNote"></p>
 
   <div class="controls">
     <div class="controls-row">
@@ -150,30 +158,72 @@ footer{margin-top:2rem;color:var(--muted);font-size:.85rem}
   <footer id="footer"></footer>
 </div>
 <script src="data.js"></script>
+<script src="data_statchriscotton.js"></script>
 <script>
-const DATA = window.TROTTA_DATA;
-const childCache = {};
-const CORPUS_COLORS = Object.fromEntries((DATA.corpora||[]).map(c => [c.key, c.color || '#0f6e56']));
+const ACCOUNTS = {
+  silvano_trotta: {
+    key: 'silvano_trotta',
+    label: '@silvano_trotta',
+    blurb: 'SILVANO TROTTA OFFICIEL',
+    data: window.TROTTA_DATA,
+  },
+  StatChrisCotton: {
+    key: 'StatChrisCotton',
+    label: '@StatChrisCotton',
+    blurb: 'Stat Chris Cotton',
+    data: window.COTTON_DATA,
+  },
+};
+let activeAccount = 'silvano_trotta';
+let DATA = ACCOUNTS[activeAccount].data;
+let childCache = {};
+let CORPUS_COLORS = Object.fromEntries((DATA.corpora||[]).map(c => [c.key, c.color || '#0f6e56']));
 
 function fmt(n){ if(n==null||n==='') return '—'; return Number(n).toLocaleString('fr-FR'); }
 function esc(s){ return String(s??'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 function xUrl(id){ return `https://x.com/i/status/${id}`; }
 function dayKey(iso){ return (iso||'').slice(0,10); }
 
+function setAccount(key){
+  if(!ACCOUNTS[key] || !ACCOUNTS[key].data) return;
+  activeAccount = key;
+  DATA = ACCOUNTS[key].data;
+  childCache = {}; // fichiers enfants propres à chaque compte
+  window.TROTTA_CHILDREN = {}; // reset cache script injecté
+  CORPUS_COLORS = Object.fromEntries((DATA.corpora||[]).map(c => [c.key, c.color || '#0f6e56']));
+  document.querySelectorAll('.account-tab').forEach(b => b.setAttribute('aria-pressed', b.dataset.account===key ? 'true':'false'));
+  // reset corpus tab to all
+  renderAll();
+}
+
+function renderAccountTabs(){
+  const host = document.getElementById('accountTabs');
+  host.innerHTML = Object.values(ACCOUNTS).map(a => {
+    const n = (a.data && a.data.publications || []).length;
+    return `<button type="button" class="account-tab" data-account="${esc(a.key)}" aria-pressed="${a.key===activeAccount?'true':'false'}">
+      ${esc(a.label)}<span class="sub">${esc(a.blurb)} · ${fmt(n)} pubs</span>
+    </button>`;
+  }).join('');
+  host.querySelectorAll('.account-tab').forEach(btn => btn.addEventListener('click', () => setAccount(btn.dataset.account)));
+}
+
 function renderMeta(){
   const m = DATA.meta || {};
+  const acc = ACCOUNTS[activeAccount];
+  document.getElementById('brandTitle').textContent = `${acc.label} sur sept corpus`;
   document.getElementById('metaRow').innerHTML = [
     `Généré ${esc(m.generated_at||'')}`,
-    `@${esc(m.handle||'silvano_trotta')}`,
+    `@${esc(m.handle||acc.key)}`,
     `uid ${esc(m.user_id||'')}`,
     `${fmt(m.n_publications)} publications`,
     `${fmt(m.n_corpora_with_pubs)} corpus avec pubs`
   ].map(t => `<span class="pill">${t}</span>`).join('');
-  const tep = (DATA.corpora||[]).find(c => c.key==='tep');
-  const el = document.getElementById('tepNote');
-  if(tep && tep.note){ el.textContent = tep.note; } else { el.classList.add('hidden'); }
+  const notes = (DATA.corpora||[]).filter(c => c.note).map(c => c.note);
+  const el = document.getElementById('accountNote');
+  if(notes.length){ el.classList.remove('hidden'); el.textContent = notes.join(' · '); }
+  else { el.classList.add('hidden'); el.textContent = ''; }
   document.getElementById('footer').textContent =
-    `Sources locales CSV + Postgres covid_bot · enfants = RT/reply/quote présents dans le même corpus · médias = colonnes media_* / tweet_media.`;
+    `Compte actif ${acc.label} · sources CSV + Postgres covid_bot · enfants = RT/reply/quote du même corpus.`;
 }
 
 function renderStats(){
@@ -203,6 +253,13 @@ function renderTabs(){
     btn.setAttribute('aria-pressed','true');
     renderList();
   }));
+}
+
+function renderAll(){
+  renderMeta();
+  renderStats();
+  renderTabs();
+  renderList();
 }
 
 function activeCorpus(){
@@ -462,14 +519,12 @@ function renderList(){
   });
 }
 
-renderMeta();
-renderStats();
-renderTabs();
+renderAccountTabs();
+renderAll();
 ['q','typeFilter','mediaFilter','sort','onlyNonRt'].forEach(id => {
   document.getElementById(id).addEventListener('input', renderList);
   document.getElementById(id).addEventListener('change', renderList);
 });
-renderList();
 </script>
 </body>
 </html>
