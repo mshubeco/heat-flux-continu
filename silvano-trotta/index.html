@@ -236,16 +236,9 @@ async function loadChildren(corpus){
     let text;
     if(file.endsWith('.gz') && 'DecompressionStream' in window){
       const ds = new DecompressionStream('gzip');
-      const stream = resp.body.pipeThrough(ds);
-      text = await new Response(stream).text();
+      text = await new Response(resp.body.pipeThrough(ds)).text();
     } else {
-      const buf = await resp.arrayBuffer();
-      if(file.endsWith('.gz')){
-        // fallback: browsers sans DecompressionStream — tenter texte brut
-        text = new TextDecoder().decode(buf);
-      } else {
-        text = new TextDecoder().decode(buf);
-      }
+      text = await resp.text();
     }
     childCache[corpus] = JSON.parse(text);
     return childCache[corpus];

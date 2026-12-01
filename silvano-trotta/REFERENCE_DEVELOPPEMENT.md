@@ -1,50 +1,33 @@
 # @silvano_trotta — publications multi-corpus
 
-Généré : 2026-12-01T09:06:42Z
+Généré : 2026-12-01T09:46:17Z
 
 ## Contenu
 
-- `index.html` — interface filtrable (onglets corpus, recherche, médias, enfants)
+- `trotta_compil.html` / `index.html` — interface filtrable
 - `data.js` — publications + métadonnées corpus
-- `children_{corpus}.js` — enfants par parent (script injecté à la demande, compatible `file://`)
-- `children_{corpus}.json` — même contenu JSON (interop / archives)
+- `children_{corpus}.js` (+ `.json` / `.json.gz` COVID) — enfants à la demande
 - `publications.csv` — table plate des publications
 - `build_extract.py` — reconstruction
-
-## Volumes (2026-12-01)
-
-| Corpus | Pubs | Enfants |
-|---|---:|---:|
-| COVID | 839 | 354 845 |
-| TEP | 0 | 0 |
-| Canicule | 46 | 1 600 |
-| Ebola | 10 | 49 |
-| HMPV | 2 | 657 |
-| Mpox | 10 | 2 899 |
-| Hantavirus | 35 | 121 |
-
-Note : enfants COVID servis en `children_covid.json.gz` (~13 Mo) via `fetch` + `DecompressionStream`.
-
-## Publication GitHub Pages
-
-Repo : `mshubeco/heat-flux-continu`  
-Dossier miroir : `Desktop/Dynamique_reseau/heat_flux_github_pages/silvano-trotta/`  
-URL : https://mshubeco.github.io/heat-flux-continu/silvano-trotta/
 
 ## Sources
 
 - **COVID (vaccin_complot_2)** (`covid`) — schéma Postgres local covid_bot — pubs=839 — enfants=354845
-- **TEP 2022** (`tep`) — schéma Postgres tep2022 — pubs=0 — enfants=0
+- **TEP 2022** (`tep`) — schéma Postgres tep2022 (local covid_bot:5433) — pubs=0 — enfants=0 — note: Vérifié sur tep2022.tweet (98,157,903 lignes) : 0 publication pour @silvano_trotta (32867753) et 0 pour @silvanotrotta (33965788) [contrôle sn/uid = 0]. Le compte est bien dans tep2022.user, mais il n’a aucun tweet collecté dans ce corpus TEP.
 - **Canicule (HEAT)** (`canicule`) — 2026-05-20 → 2026-06-29 — pubs=46 — enfants=1600
 - **Ebola** (`ebola`) — collecte 2026 (mai) + ebola_2 2026-01→09 — pubs=10 — enfants=49
-- **HMPV** (`hmpv`) — 2025-01-01 → 2025-06-30 — pubs=2 — enfants=657
+- **HMPV FULL (PADMEN)** (`hmpv`) — 2025-01-01 → 2025-06-30 · cascade FR+EN + CSV FULL — pubs=3 — enfants=880
 - **Mpox** (`mpox`) — 2024-06-13 → 2025-01-13 — pubs=10 — enfants=2899
 - **Hantavirus** (`hantavirus`) — 2026-05-05 → 2026-05-20 — pubs=35 — enfants=121
 
 ## Définitions
 
-- Publication = ligne dont `user_screen_name` / `user_id` = @silvano_trotta / 32867753.
-- Enfant = RT, reply ou quote **présent dans le même corpus** pointant vers cette publication.
-- Médias = `media_url`/`media_type` (CSV) ou `tweet_media` (Postgres COVID).
-- COVID : compteurs RT/reply/quote affichés = effectifs d’enfants corpus (schéma sans like_count).
-- TEP : compte présent, 0 tweet indexé.
+- Publication = auteur @silvano_trotta / uid 32867753.
+- HMPV FULL = PADMEN `cascade_fr/en.parquet` (pubs) + CSV Cocktail FULL (enfants RT).
+- Enfant = RT/reply/quote du même corpus pointant vers la publication.
+- COVID : compteurs affichés = effectifs d’enfants corpus.
+- TEP : vérifié 0 tweet dans `tep2022.tweet` malgré présence dans `tep2022.user`.
+
+## Publication GitHub Pages
+
+https://mshubeco.github.io/heat-flux-continu/silvano-trotta/
