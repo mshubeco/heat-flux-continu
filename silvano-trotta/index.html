@@ -66,6 +66,15 @@ input[type=search], select{
 .eng-cell.reply{background:#e8f1ea}
 .eng-cell.quote{background:#f1ebe3}
 .eng-cap{font-size:.8rem;color:var(--muted);margin:.35rem 0 0}
+.origin{
+  margin:.55rem 0 .75rem; border:1px solid #c9b8a0; border-left:4px solid #8a6a3d;
+  border-radius:12px; background:#f6efe4; padding:.75rem .85rem;
+}
+.origin-head{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;justify-content:space-between;margin-bottom:.4rem}
+.origin-label{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:#6e5428}
+.origin-meta{font-size:.86rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.35rem}
+.origin-text{white-space:pre-wrap;font-size:.98rem;color:var(--ink)}
+.origin-missing{color:var(--muted);font-style:italic}
 .metrics{display:flex;flex-wrap:wrap;gap:.45rem;margin:.4rem 0}
 .metric{background:var(--chip);border-radius:8px;padding:.2rem .5rem;font-size:.82rem;color:var(--muted)}
 .metric strong{color:var(--ink);font-weight:600}
@@ -238,6 +247,40 @@ function engCell(kind, label, value){
   return `<div class="eng-cell ${kind}"><span class="v">${fmt(value)}</span><span class="k">${label}</span></div>`;
 }
 
+function originHtml(p){
+  const o = p.origin;
+  if(!o && !(p.quoted || p.in_reply_to) && !['quote','reply'].includes(p.type)) return '';
+  const rel = (o && o.rel) || (p.type === 'reply' ? 'reply' : 'quote');
+  const label = rel === 'reply' ? 'Réponse à — tweet d’origine' : 'Quote de — tweet d’origine';
+  const oid = (o && o.id) || p.quoted || p.in_reply_to || '';
+  const hasText = !!(o && o.text);
+  const user = o && o.user ? `@${o.user}` : '';
+  const name = o && o.name ? o.name : '';
+  return `<aside class="origin" aria-label="${esc(label)}">
+    <div class="origin-head">
+      <span class="origin-label">${esc(label)}</span>
+      ${oid ? `<a href="${xUrl(oid)}" target="_blank" rel="noopener">Ouvrir l’origine</a>` : ''}
+    </div>
+    <div class="origin-meta">
+      ${user ? `<strong>${esc(user)}</strong>` : '<span>auteur inconnu dans le corpus</span>'}
+      ${name ? `<span>${esc(name)}</span>` : ''}
+      ${o && o.at ? `<span>${esc(o.at)}</span>` : ''}
+      ${o && o.type ? `<span class="type">${esc(o.type)}</span>` : ''}
+      ${oid ? `<span>${esc(oid)}</span>` : ''}
+    </div>
+    ${hasText
+      ? `<div class="origin-text">${esc(o.text)}</div>`
+      : `<div class="origin-missing">Texte d’origine absent du corpus local — lien X ci-dessus.</div>`}
+    ${(o && (o.lk!=null || o.rt!=null || o.rp!=null || o.qt!=null)) ? `
+      <div class="eng-grid" style="margin-top:.55rem">
+        ${engCell('likes','Likes', o.lk)}
+        ${engCell('rt','Retweets', o.rt)}
+        ${engCell('reply','Replies', o.rp)}
+        ${engCell('quote','Quotes', o.qt)}
+      </div>` : ''}
+  </aside>`;
+}
+
 function engagementHtml(p){
   const noPlat = !!p.metrics_note;
   const platformNote = noPlat
@@ -389,6 +432,7 @@ function renderList(){
         </div>
         <a href="${xUrl(p.id)}" target="_blank" rel="noopener">Ouvrir sur X</a>
       </div>
+      ${originHtml(p)}
       <div class="text">${esc(p.text)}</div>
       ${engagementHtml(p)}
       ${mediaHtml(p.media)}
@@ -396,8 +440,6 @@ function renderList(){
         ${p.hashtags ? `<div># ${esc(p.hashtags)}</div>`:''}
         ${p.urls ? `<div>URL ${esc(p.urls)}</div>`:''}
         ${p.mentions ? `<div>Mentions ${esc(p.mentions)}</div>`:''}
-        ${p.quoted ? `<div>Quote de <a href="${xUrl(p.quoted)}" target="_blank" rel="noopener">${esc(p.quoted)}</a></div>`:''}
-        ${p.in_reply_to ? `<div>Réponse à <a href="${xUrl(p.in_reply_to)}" target="_blank" rel="noopener">${esc(p.in_reply_to)}</a></div>`:''}
         ${p.retweeted ? `<div>RT de <a href="${xUrl(p.retweeted)}" target="_blank" rel="noopener">${esc(p.retweeted)}</a></div>`:''}
         <div>id ${esc(p.id)}</div>
       </div>

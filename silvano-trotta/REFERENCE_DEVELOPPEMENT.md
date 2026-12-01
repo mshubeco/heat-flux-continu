@@ -4,7 +4,8 @@ Généré : 2026-12-01T09:46:17Z
 
 ## Contenu
 
-- `trotta_compil.html` / `index.html` — interface filtrable
+- `trotta_compil.html` / `index.html` — interface filtrable (origine quote/reply, engagement, enfants)
+- `enrich_origins.py` — rattache le tweet d’origine (`origin`) aux quotes/replies
 - `data.js` — publications + métadonnées corpus
 - `children_{corpus}.js` (+ `.json` / `.json.gz` COVID) — enfants à la demande
 - `publications.csv` — table plate des publications
