@@ -53,6 +53,19 @@ input[type=search], select{
 .type{background:#eef2f4;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.15rem .45rem;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}
 .when{color:var(--muted);font-size:.88rem}
 .text{white-space:pre-wrap;font-size:1.02rem;margin:.4rem 0 .7rem}
+.eng{display:grid;gap:.55rem;margin:.65rem 0 .45rem}
+.eng-block{border:1px solid var(--line);border-radius:12px;padding:.65rem .75rem;background:#fcfcfb}
+.eng-label{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 .45rem}
+.eng-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem}
+@media (max-width:640px){.eng-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.eng-cell{border-radius:10px;padding:.45rem .55rem;background:var(--chip);border:1px solid transparent;min-width:0}
+.eng-cell .v{display:block;font-family:Fraunces,Georgia,serif;font-size:1.2rem;font-weight:700;line-height:1.1;color:var(--ink)}
+.eng-cell .k{display:block;font-size:.78rem;color:var(--muted);margin-top:.15rem}
+.eng-cell.likes{background:#f3e9e6}
+.eng-cell.rt{background:#e7eef6}
+.eng-cell.reply{background:#e8f1ea}
+.eng-cell.quote{background:#f1ebe3}
+.eng-cap{font-size:.8rem;color:var(--muted);margin:.35rem 0 0}
 .metrics{display:flex;flex-wrap:wrap;gap:.45rem;margin:.4rem 0}
 .metric{background:var(--chip);border-radius:8px;padding:.2rem .5rem;font-size:.82rem;color:var(--muted)}
 .metric strong{color:var(--ink);font-weight:600}
@@ -105,6 +118,10 @@ footer{margin-top:2rem;color:var(--muted);font-size:.85rem}
       <select id="sort" aria-label="Tri">
         <option value="date-desc">Date ↓</option>
         <option value="date-asc">Date ↑</option>
+        <option value="likes-desc">Likes ↓</option>
+        <option value="rt-plat-desc">Retweets ↓</option>
+        <option value="reply-plat-desc">Replies ↓</option>
+        <option value="quote-plat-desc">Quotes ↓</option>
         <option value="rt-desc">Enfants RT ↓</option>
         <option value="child-desc">Enfants total ↓</option>
       </select>
@@ -203,13 +220,50 @@ function filteredPubs(){
       return hay.includes(q);
     });
   }
+  const num = (x) => (x==null || x==='') ? -1 : Number(x);
   rows.sort((a,b) => {
     if(sort==='date-asc') return (a.at||'').localeCompare(b.at||'');
+    if(sort==='likes-desc') return num(b.lk)-num(a.lk);
+    if(sort==='rt-plat-desc') return num(b.rt)-num(a.rt);
+    if(sort==='reply-plat-desc') return num(b.rp)-num(a.rp);
+    if(sort==='quote-plat-desc') return num(b.qt)-num(a.qt);
     if(sort==='rt-desc') return (b.n_children_rt||0)-(a.n_children_rt||0);
     if(sort==='child-desc') return (b.n_children||0)-(a.n_children||0);
     return (b.at||'').localeCompare(a.at||'');
   });
   return rows;
+}
+
+function engCell(kind, label, value){
+  return `<div class="eng-cell ${kind}"><span class="v">${fmt(value)}</span><span class="k">${label}</span></div>`;
+}
+
+function engagementHtml(p){
+  const noPlat = !!p.metrics_note;
+  const platformNote = noPlat
+    ? 'Schéma COVID sans compteurs plateforme (likes / RT / replies / quotes X). Voir le bloc enfants corpus ci-dessous.'
+    : 'Compteurs plateforme de la publication (likes, retweets, replies, quotes).';
+  return `<div class="eng">
+    <div class="eng-block">
+      <p class="eng-label">Engagement plateforme</p>
+      <div class="eng-grid">
+        ${engCell('likes','Likes', noPlat ? null : p.lk)}
+        ${engCell('rt','Retweets', noPlat ? null : p.rt)}
+        ${engCell('reply','Replies', noPlat ? null : p.rp)}
+        ${engCell('quote','Quotes', noPlat ? null : p.qt)}
+      </div>
+      <p class="eng-cap">${esc(platformNote)}</p>
+    </div>
+    <div class="eng-block">
+      <p class="eng-label">Enfants dans le corpus</p>
+      <div class="eng-grid">
+        ${engCell('rt','Retweets', p.n_children_rt)}
+        ${engCell('reply','Replies', p.n_children_rp)}
+        ${engCell('quote','Quotes', p.n_children_qt)}
+        ${engCell('','Total', p.n_children)}
+      </div>
+    </div>
+  </div>`;
 }
 
 function mediaHtml(media){
@@ -336,22 +390,7 @@ function renderList(){
         <a href="${xUrl(p.id)}" target="_blank" rel="noopener">Ouvrir sur X</a>
       </div>
       <div class="text">${esc(p.text)}</div>
-      <div class="metrics">
-        ${p.metrics_note ? `
-          <span class="metric"><strong>${fmt(p.n_children_rt)}</strong> enfants RT</span>
-          <span class="metric"><strong>${fmt(p.n_children_rp)}</strong> enfants reply</span>
-          <span class="metric"><strong>${fmt(p.n_children_qt)}</strong> enfants quote</span>
-          <span class="metric"><strong>${fmt(p.n_children)}</strong> enfants total</span>
-        ` : `
-          <span class="metric"><strong>${fmt(p.rt)}</strong> RT</span>
-          <span class="metric"><strong>${fmt(p.lk)}</strong> likes</span>
-          <span class="metric"><strong>${fmt(p.rp)}</strong> replies</span>
-          <span class="metric"><strong>${fmt(p.qt)}</strong> quotes</span>
-          <span class="metric"><strong>${fmt(p.n_children)}</strong> enfants corpus</span>
-          <span class="metric">RT ${fmt(p.n_children_rt)} · rep ${fmt(p.n_children_rp)} · qt ${fmt(p.n_children_qt)}</span>
-        `}
-      </div>
-      ${p.metrics_note ? `<p class="note">${esc(p.metrics_note)}</p>` : ''}
+      ${engagementHtml(p)}
       ${mediaHtml(p.media)}
       <div class="links">
         ${p.hashtags ? `<div># ${esc(p.hashtags)}</div>`:''}
