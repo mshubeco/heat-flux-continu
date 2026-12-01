@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>@silvano_trotta — état de situation multi-corpus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --ink:#1a1c1e; --muted:#5c6570; --line:#d7dde3; --paper:#f7f4ef;
+  --card:#fffdf9; --accent:#0f6e56; --chip:#eef2f4; --shadow:0 10px 30px rgba(26,28,30,.08);
+  --ok:#0f6e56; --warn:#9a5b00;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:
+  radial-gradient(1200px 600px at 10% -10%, #e7f0ea 0%, transparent 55%),
+  radial-gradient(900px 500px at 100% 0%, #efe6d8 0%, transparent 50%),
+  var(--paper);
+  color:var(--ink); font:16px/1.5 "Source Sans 3", system-ui, sans-serif;}
+a{color:var(--accent); text-decoration-thickness:1px; text-underline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:1.5rem 1.25rem 4rem}
+header.hero{display:grid;gap:1rem;margin-bottom:1.5rem}
+.brand{font-family:Fraunces, Georgia, serif;font-size:clamp(1.8rem,4vw,2.6rem);font-weight:700;letter-spacing:-.02em;margin:0}
+.lede{color:var(--muted);max-width:62ch;margin:0}
+.meta-row{display:flex;flex-wrap:wrap;gap:.5rem}
+.pill{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:.25rem .7rem;font-size:.85rem;color:var(--muted)}
+.grid-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.75rem;margin:1rem 0 1.5rem}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.9rem 1rem;box-shadow:var(--shadow)}
+.stat b{display:block;font-family:Fraunces,Georgia,serif;font-size:1.55rem;line-height:1.1}
+.stat span{color:var(--muted);font-size:.85rem}
+.controls{position:sticky;top:0;z-index:20;backdrop-filter:blur(10px);background:rgba(247,244,239,.88);border:1px solid var(--line);border-radius:16px;padding:.85rem;margin-bottom:1.25rem;box-shadow:var(--shadow)}
+.controls-row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+input[type=search], select{
+  border:1px solid var(--line);background:#fff;border-radius:10px;padding:.55rem .7rem;font:inherit;min-width:160px}
+.corpus-tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.65rem}
+.tab{border:1px solid var(--line);background:#fff;border-radius:999px;padding:.35rem .75rem;cursor:pointer;font:inherit;color:var(--ink)}
+.tab[aria-pressed=true]{background:var(--accent);color:#fff;border-color:transparent}
+.tab .n{opacity:.8;font-size:.85em;margin-left:.25rem}
+.layout{display:grid;grid-template-columns:240px 1fr;gap:1rem}
+@media (max-width:900px){.layout{grid-template-columns:1fr}}
+.side{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem;align-self:start;box-shadow:var(--shadow)}
+.side h2{font-family:Fraunces,Georgia,serif;font-size:1.05rem;margin:0 0 .6rem}
+.side ol{margin:0;padding-left:1.1rem}
+.side li{margin:.35rem 0;font-size:.92rem}
+.side a{color:inherit;text-decoration:none}
+.side a:hover{color:var(--accent)}
+.list{display:flex;flex-direction:column;gap:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem 1.1rem;box-shadow:var(--shadow)}
+.card-head{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between;margin-bottom:.55rem}
+.badge{display:inline-flex;align-items:center;gap:.35rem;border-radius:999px;padding:.2rem .6rem;font-size:.78rem;font-weight:600;color:#fff}
+.type{background:#eef2f4;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.15rem .45rem;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}
+.when{color:var(--muted);font-size:.88rem}
+.text{white-space:pre-wrap;font-size:1.02rem;margin:.4rem 0 .7rem}
+.metrics{display:flex;flex-wrap:wrap;gap:.45rem;margin:.4rem 0}
+.metric{background:var(--chip);border-radius:8px;padding:.2rem .5rem;font-size:.82rem;color:var(--muted)}
+.metric strong{color:var(--ink);font-weight:600}
+.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:.5rem;margin:.5rem 0}
+.media-grid a,.media-grid span{display:block;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#f0f0f0;aspect-ratio:1;position:relative}
+.media-grid img{width:100%;height:100%;object-fit:cover;display:block}
+.media-grid .vid{display:grid;place-items:center;height:100%;font-size:.85rem;color:var(--muted);padding:.5rem;text-align:center}
+.links{font-size:.86rem;color:var(--muted);word-break:break-word}
+.child-panel{margin-top:.7rem;border-top:1px dashed var(--line);padding-top:.7rem}
+.child-toolbar{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-bottom:.5rem}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:.35rem .65rem;font:inherit;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn[aria-pressed=true]{background:#e7f2ee;border-color:var(--accent);color:var(--accent)}
+.child{border:1px solid var(--line);border-radius:12px;padding:.65rem .75rem;margin:.4rem 0;background:#fcfcfb}
+.child .meta{font-size:.82rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.25rem}
+.child .t{font-size:.95rem;white-space:pre-wrap}
+.empty{padding:2rem;text-align:center;color:var(--muted)}
+.note{font-size:.86rem;color:var(--muted);border-left:3px solid var(--line);padding-left:.7rem;margin:1rem 0}
+footer{margin-top:2rem;color:var(--muted);font-size:.85rem}
+.hidden{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <p class="pill">État de situation · publications</p>
+    <h1 class="brand">@silvano_trotta sur sept corpus</h1>
+    <p class="lede">Inventaire exhaustif des publications du compte dans les corpus locaux COVID, TEP, canicule, Ebola, HMPV, Mpox et Hantavirus — avec médias et enfants (RT / réponses / quotes présents dans chaque corpus).</p>
+    <div class="meta-row" id="metaRow"></div>
+  </header>
+
+  <div class="grid-stats" id="stats"></div>
+  <p class="note" id="tepNote"></p>
+
+  <div class="controls">
+    <div class="controls-row">
+      <input type="search" id="q" placeholder="Filtrer texte, id, hashtag…" aria-label="Recherche"/>
+      <select id="typeFilter" aria-label="Type">
+        <option value="">Tous types</option>
+        <option value="original">original</option>
+        <option value="quote">quote</option>
+        <option value="reply">reply</option>
+        <option value="retweet">retweet</option>
+      </select>
+      <select id="mediaFilter" aria-label="Médias">
+        <option value="">Médias : tous</option>
+        <option value="yes">Avec média</option>
+        <option value="no">Sans média</option>
+      </select>
+      <select id="sort" aria-label="Tri">
+        <option value="date-desc">Date ↓</option>
+        <option value="date-asc">Date ↑</option>
+        <option value="rt-desc">Enfants RT ↓</option>
+        <option value="child-desc">Enfants total ↓</option>
+      </select>
+      <label style="font-size:.9rem;color:var(--muted)"><input type="checkbox" id="onlyNonRt" checked/> Hors RT auteur</label>
+    </div>
+    <div class="corpus-tabs" id="tabs"></div>
+  </div>
+
+  <div class="layout">
+    <aside class="side">
+      <h2>Chronologie</h2>
+      <ol id="toc"></ol>
+    </aside>
+    <main class="list" id="list"></main>
+  </div>
+
+  <footer id="footer"></footer>
+</div>
+<script src="data.js"></script>
+<script>
+const DATA = window.TROTTA_DATA;
+const childCache = {};
+const CORPUS_COLORS = Object.fromEntries((DATA.corpora||[]).map(c => [c.key, c.color || '#0f6e56']));
+
+function fmt(n){ if(n==null||n==='') return '—'; return Number(n).toLocaleString('fr-FR'); }
+function esc(s){ return String(s??'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function xUrl(id){ return `https://x.com/i/status/${id}`; }
+function dayKey(iso){ return (iso||'').slice(0,10); }
+
+function renderMeta(){
+  const m = DATA.meta || {};
+  document.getElementById('metaRow').innerHTML = [
+    `Généré ${esc(m.generated_at||'')}`,
+    `@${esc(m.handle||'silvano_trotta')}`,
+    `uid ${esc(m.user_id||'')}`,
+    `${fmt(m.n_publications)} publications`,
+    `${fmt(m.n_corpora_with_pubs)} corpus avec pubs`
+  ].map(t => `<span class="pill">${t}</span>`).join('');
+  const tep = (DATA.corpora||[]).find(c => c.key==='tep');
+  const el = document.getElementById('tepNote');
+  if(tep && tep.note){ el.textContent = tep.note; } else { el.classList.add('hidden'); }
+  document.getElementById('footer').textContent =
+    `Sources locales CSV + Postgres covid_bot · enfants = RT/reply/quote présents dans le même corpus · médias = colonnes media_* / tweet_media.`;
+}
+
+function renderStats(){
+  const pubs = DATA.publications || [];
+  const withMedia = pubs.filter(p => (p.media||[]).length).length;
+  const children = pubs.reduce((a,p)=>a+(p.n_children||0),0);
+  const boxes = [
+    ['Publications', pubs.length],
+    ['Avec média', withMedia],
+    ['Enfants (tous)', children],
+    ['Corpus actifs', (DATA.corpora||[]).filter(c=>c.n_pubs>0).length],
+  ];
+  document.getElementById('stats').innerHTML = boxes.map(([k,v]) =>
+    `<div class="stat"><b>${fmt(v)}</b><span>${esc(k)}</span></div>`).join('');
+}
+
+function renderTabs(){
+  const tabs = document.getElementById('tabs');
+  const all = [{key:'all', label:'Tous', n_pubs:(DATA.publications||[]).length}];
+  const items = all.concat(DATA.corpora||[]);
+  tabs.innerHTML = items.map(c =>
+    `<button type="button" class="tab" data-corpus="${esc(c.key)}" aria-pressed="${c.key==='all'?'true':'false'}" style="${c.color?`--c:${c.color}`:''}">
+      ${esc(c.label||c.key)}<span class="n">${fmt(c.n_pubs||0)}</span>
+    </button>`).join('');
+  tabs.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
+    tabs.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-pressed','false'));
+    btn.setAttribute('aria-pressed','true');
+    renderList();
+  }));
+}
+
+function activeCorpus(){
+  const b = document.querySelector('.tab[aria-pressed=true]');
+  return b ? b.dataset.corpus : 'all';
+}
+
+function filteredPubs(){
+  const q = (document.getElementById('q').value||'').trim().toLowerCase();
+  const type = document.getElementById('typeFilter').value;
+  const media = document.getElementById('mediaFilter').value;
+  const onlyNonRt = document.getElementById('onlyNonRt').checked;
+  const corpus = activeCorpus();
+  const sort = document.getElementById('sort').value;
+  let rows = (DATA.publications||[]).slice();
+  if(corpus !== 'all') rows = rows.filter(p => p.corpus === corpus);
+  if(onlyNonRt) rows = rows.filter(p => p.type !== 'retweet');
+  if(type) rows = rows.filter(p => p.type === type);
+  if(media==='yes') rows = rows.filter(p => (p.media||[]).length);
+  if(media==='no') rows = rows.filter(p => !(p.media||[]).length);
+  if(q){
+    rows = rows.filter(p => {
+      const hay = [p.text,p.id,p.hashtags,p.urls,p.mentions,p.corpus].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+  }
+  rows.sort((a,b) => {
+    if(sort==='date-asc') return (a.at||'').localeCompare(b.at||'');
+    if(sort==='rt-desc') return (b.n_children_rt||0)-(a.n_children_rt||0);
+    if(sort==='child-desc') return (b.n_children||0)-(a.n_children||0);
+    return (b.at||'').localeCompare(a.at||'');
+  });
+  return rows;
+}
+
+function mediaHtml(media){
+  if(!media || !media.length) return '';
+  return `<div class="media-grid">${media.map(m => {
+    const u = m.url||'';
+    const isVid = /video|mp4|m3u8/i.test(m.type||'') || /\.mp4(\?|$)/i.test(u);
+    if(isVid) return `<a href="${esc(u)}" target="_blank" rel="noopener"><span class="vid">Vidéo · ouvrir<br/>${esc(m.type||'')}</span></a>`;
+    return `<a href="${esc(u)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(u)}" alt="média"/></a>`;
+  }).join('')}</div>`;
+}
+
+async function loadChildren(corpus){
+  if(childCache[corpus]) return childCache[corpus];
+  if(window.TROTTA_CHILDREN && window.TROTTA_CHILDREN[corpus]){
+    childCache[corpus] = window.TROTTA_CHILDREN[corpus];
+    return childCache[corpus];
+  }
+  const file = (DATA.children_files||{})[corpus];
+  if(!file){ childCache[corpus]={}; return childCache[corpus]; }
+  if(file.endsWith('.json.gz') || file.endsWith('.json')){
+    const resp = await fetch(file);
+    if(!resp.ok) throw new Error('Impossible de charger ' + file);
+    let text;
+    if(file.endsWith('.gz') && 'DecompressionStream' in window){
+      const ds = new DecompressionStream('gzip');
+      const stream = resp.body.pipeThrough(ds);
+      text = await new Response(stream).text();
+    } else {
+      const buf = await resp.arrayBuffer();
+      if(file.endsWith('.gz')){
+        // fallback: browsers sans DecompressionStream — tenter texte brut
+        text = new TextDecoder().decode(buf);
+      } else {
+        text = new TextDecoder().decode(buf);
+      }
+    }
+    childCache[corpus] = JSON.parse(text);
+    return childCache[corpus];
+  }
+  await new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = file;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('Impossible de charger ' + file));
+    document.head.appendChild(s);
+  });
+  childCache[corpus] = (window.TROTTA_CHILDREN && window.TROTTA_CHILDREN[corpus]) || {};
+  return childCache[corpus];
+}
+
+function childFilters(panel){
+  return {
+    rel: panel.querySelector('[data-rel].btn[aria-pressed=true]')?.dataset.rel || 'all',
+    q: (panel.querySelector('.child-q')?.value || '').toLowerCase()
+  };
+}
+
+function renderChildrenList(host, kids, filters){
+  let rows = kids || [];
+  if(filters.rel !== 'all') rows = rows.filter(c => c.rel === filters.rel);
+  if(filters.q){
+    rows = rows.filter(c => (`${c.user} ${c.text} ${c.id}`).toLowerCase().includes(filters.q));
+  }
+  const max = 400;
+  const shown = rows.slice(0, max);
+  host.innerHTML = `
+    <p class="when">${fmt(rows.length)} enfant(s) affiché(s) filtre courant${rows.length>max?` · aperçu ${max}`:''}</p>
+    ${shown.map(c => `
+      <div class="child">
+        <div class="meta">
+          <span class="type">${esc(c.rel)}</span>
+          <a href="https://x.com/${esc(c.user)}" target="_blank" rel="noopener">@${esc(c.user)}</a>
+          <span>${esc(c.at)}</span>
+          <a href="${xUrl(c.id)}" target="_blank" rel="noopener">${esc(c.id)}</a>
+        </div>
+        ${c.text ? `<div class="t">${esc(c.text)}</div>` : '<div class="t" style="color:var(--muted)">RT (texte parent)</div>'}
+        ${mediaHtml(c.media)}
+      </div>`).join('') || '<p class="empty">Aucun enfant pour ce filtre.</p>'}
+  `;
+}
+
+async function openChildren(card, pub){
+  const panel = card.querySelector('.child-panel');
+  const body = panel.querySelector('.child-body');
+  panel.classList.remove('hidden');
+  body.innerHTML = '<p class="when">Chargement des enfants…</p>';
+  const map = await loadChildren(pub.corpus);
+  const kids = map[pub.id] || [];
+  const toolbar = panel.querySelector('.child-toolbar');
+  toolbar.innerHTML = `
+    <button type="button" class="btn" data-rel="all" aria-pressed="true">Tous (${kids.length})</button>
+    <button type="button" class="btn" data-rel="retweet" aria-pressed="false">RT (${pub.n_children_rt||0})</button>
+    <button type="button" class="btn" data-rel="reply" aria-pressed="false">Réponses (${pub.n_children_rp||0})</button>
+    <button type="button" class="btn" data-rel="quote" aria-pressed="false">Quotes (${pub.n_children_qt||0})</button>
+    <input class="child-q" type="search" placeholder="Filtrer enfants…" style="border:1px solid var(--line);border-radius:8px;padding:.3rem .5rem;font:inherit"/>
+  `;
+  const redraw = () => renderChildrenList(body, kids, childFilters(panel));
+  toolbar.querySelectorAll('[data-rel]').forEach(b => b.addEventListener('click', () => {
+    toolbar.querySelectorAll('[data-rel]').forEach(x => x.setAttribute('aria-pressed','false'));
+    b.setAttribute('aria-pressed','true');
+    redraw();
+  }));
+  toolbar.querySelector('.child-q').addEventListener('input', redraw);
+  redraw();
+}
+
+function renderList(){
+  const rows = filteredPubs();
+  const list = document.getElementById('list');
+  const toc = document.getElementById('toc');
+  if(!rows.length){
+    list.innerHTML = '<div class="empty">Aucune publication pour ces filtres.</div>';
+    toc.innerHTML = '';
+    return;
+  }
+  toc.innerHTML = rows.slice(0,80).map(p =>
+    `<li><a href="#p-${esc(p.id)}"><strong>${esc(dayKey(p.at))}</strong> · ${esc(p.corpus)} · ${esc((p.text||'').slice(0,42))}${(p.text||'').length>42?'…':''}</a></li>`
+  ).join('') + (rows.length>80?`<li>… ${rows.length-80} de plus</li>`:'');
+
+  list.innerHTML = rows.map(p => {
+    const color = CORPUS_COLORS[p.corpus] || '#0f6e56';
+    const corp = (DATA.corpora||[]).find(c => c.key===p.corpus);
+    return `<article class="card" id="p-${esc(p.id)}" data-id="${esc(p.id)}" data-corpus="${esc(p.corpus)}">
+      <div class="card-head">
+        <div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center">
+          <span class="badge" style="background:${color}">${esc(corp?.label || p.corpus)}</span>
+          <span class="type">${esc(p.type)}</span>
+          <span class="when">${esc(p.at)}</span>
+        </div>
+        <a href="${xUrl(p.id)}" target="_blank" rel="noopener">Ouvrir sur X</a>
+      </div>
+      <div class="text">${esc(p.text)}</div>
+      <div class="metrics">
+        ${p.metrics_note ? `
+          <span class="metric"><strong>${fmt(p.n_children_rt)}</strong> enfants RT</span>
+          <span class="metric"><strong>${fmt(p.n_children_rp)}</strong> enfants reply</span>
+          <span class="metric"><strong>${fmt(p.n_children_qt)}</strong> enfants quote</span>
+          <span class="metric"><strong>${fmt(p.n_children)}</strong> enfants total</span>
+        ` : `
+          <span class="metric"><strong>${fmt(p.rt)}</strong> RT</span>
+          <span class="metric"><strong>${fmt(p.lk)}</strong> likes</span>
+          <span class="metric"><strong>${fmt(p.rp)}</strong> replies</span>
+          <span class="metric"><strong>${fmt(p.qt)}</strong> quotes</span>
+          <span class="metric"><strong>${fmt(p.n_children)}</strong> enfants corpus</span>
+          <span class="metric">RT ${fmt(p.n_children_rt)} · rep ${fmt(p.n_children_rp)} · qt ${fmt(p.n_children_qt)}</span>
+        `}
+      </div>
+      ${p.metrics_note ? `<p class="note">${esc(p.metrics_note)}</p>` : ''}
+      ${mediaHtml(p.media)}
+      <div class="links">
+        ${p.hashtags ? `<div># ${esc(p.hashtags)}</div>`:''}
+        ${p.urls ? `<div>URL ${esc(p.urls)}</div>`:''}
+        ${p.mentions ? `<div>Mentions ${esc(p.mentions)}</div>`:''}
+        ${p.quoted ? `<div>Quote de <a href="${xUrl(p.quoted)}" target="_blank" rel="noopener">${esc(p.quoted)}</a></div>`:''}
+        ${p.in_reply_to ? `<div>Réponse à <a href="${xUrl(p.in_reply_to)}" target="_blank" rel="noopener">${esc(p.in_reply_to)}</a></div>`:''}
+        ${p.retweeted ? `<div>RT de <a href="${xUrl(p.retweeted)}" target="_blank" rel="noopener">${esc(p.retweeted)}</a></div>`:''}
+        <div>id ${esc(p.id)}</div>
+      </div>
+      <div class="child-panel ${p.n_children? '':'hidden'}">
+        <button type="button" class="btn open-kids">Afficher les ${fmt(p.n_children)} enfants</button>
+        <div class="child-toolbar"></div>
+        <div class="child-body"></div>
+      </div>
+    </article>`;
+  }).join('');
+
+  list.querySelectorAll('.open-kids').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const card = btn.closest('.card');
+      const pub = rows.find(p => p.id === card.dataset.id);
+      btn.disabled = true; btn.textContent = 'Chargement…';
+      await openChildren(card, pub);
+      btn.classList.add('hidden');
+    });
+  });
+}
+
+renderMeta();
+renderStats();
+renderTabs();
+['q','typeFilter','mediaFilter','sort','onlyNonRt'].forEach(id => {
+  document.getElementById(id).addEventListener('input', renderList);
+  document.getElementById(id).addEventListener('change', renderList);
+});
+renderList();
+</script>
+</body>
+</html>

@@ -29,3 +29,7 @@ CouplÃ© phare : https://mshubeco.github.io/heat-flux-continu/cp-explorer-hmpv/
 
 **Filiations discursives HMPV (n-grammes â‰¥4) :**  
 https://mshubeco.github.io/heat-flux-continu/cp-explorer-hmpv/ngram-filiation/ngram_filiation.html
+
+**Publications @silvano_trotta (7 corpus) :**  
+https://mshubeco.github.io/heat-flux-continu/silvano-trotta/  
+Fichier : `silvano-trotta/index.html`
