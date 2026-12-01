@@ -1,0 +1,54 @@
+{
+  "corpus": "Bluesky HMPV / metapneumovirus",
+  "window": "2024-11-28 → 2026-11-10",
+  "built_at": "2026-12-01T10:49:51.298542+00:00",
+  "min_tree": 2,
+  "n_trees_total": 1822,
+  "n_trees": 180,
+  "n_nodes_exported": 3589,
+  "n_reply": 363,
+  "n_quote": 70,
+  "n_repost": 2976,
+  "reposts_fetched": true,
+  "reposts_cache": false,
+  "max_reposts_per_post": 80,
+  "selection": "diversified size∪reply∪quote∪repost",
+  "views": [
+    "ensemble",
+    "reply",
+    "quote",
+    "repost",
+    "reply_quote"
+  ],
+  "axis": "vertical = temps (↓ plus récent plus bas)",
+  "color_modes": [
+    "type",
+    "lang",
+    "age"
+  ],
+  "lang_counts": {
+    "en": 2688,
+    "pt": 304,
+    "de": 211,
+    "(none)": 130,
+    "ko": 63,
+    "el": 51,
+    "es": 43,
+    "it": 42,
+    "ru": 17,
+    "zh": 15,
+    "ja": 11,
+    "tr": 8,
+    "sv": 5,
+    "da": 1
+  },
+  "account_age_days": {
+    "n": 3550,
+    "min": 357,
+    "p25": 754,
+    "p50": 1139,
+    "p75": 1240,
+    "max": 1334,
+    "ref_date": "2026-12-01"
+  }
+}

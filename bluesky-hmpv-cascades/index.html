@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cascades Bluesky · HMPV — reply / quote / repost</title>
+<style>
+:root {
+  --bg: #0f141b;
+  --panel: #171e28;
+  --panel2: #1d2633;
+  --ink: #f2f6fb;
+  --muted: #a8b6c8;
+  --border: #334155;
+  --accent: #6fe0d7;
+  --ancre: #ffe08a;
+  --reply: #7ec4ff;
+  --quote: #ffbf66;
+  --repost: #d4c2ff;
+  --focus: #9ec1ff;
+  --font: "Segoe UI", "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}
+.skip { position:absolute; left:-9999px; }
+.skip:focus { left:.5rem; top:.5rem; background:var(--panel); padding:.5rem; z-index:50; }
+#app { display: grid; grid-template-columns: 300px 1fr 340px; height: 100vh; }
+@media (max-width: 1100px) {
+  #app { grid-template-columns: 280px 1fr; }
+  #sideRight { display:none; }
+  #app.sel-open { grid-template-columns: 1fr; }
+  #app.sel-open aside.left { display:none; }
+  #app.sel-open #sideRight { display:flex; position:absolute; inset:0; z-index:20; width:100%; max-width:420px; right:0; left:auto; }
+}
+aside.left, #sideRight {
+  background: var(--panel); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+}
+#sideRight { border-right:0; border-left: 1px solid var(--border); }
+.panel-head { padding: .7rem .8rem; border-bottom: 1px solid var(--border); }
+.panel-head h1 { margin: 0 0 .25rem; font-size: 1.02rem; }
+.panel-head h2 { margin: 0; font-size: .95rem; }
+.lede { margin: 0; color: var(--muted); font-size: .8rem; }
+label { display:block; font-size:.72rem; color:var(--muted); margin: .4rem 0 .18rem; }
+.view-grid { display:grid; gap:.3rem; }
+.view-card {
+  text-align:left; background:var(--panel2); border:1px solid var(--border); color:var(--ink);
+  border-radius:8px; padding:.4rem .5rem; cursor:pointer; font:inherit;
+}
+.view-card.active { border-color: var(--accent); background: #1a3332; }
+.view-card .vt { display:block; font-weight:650; font-size:.84rem; }
+.view-card .vs { display:block; color:var(--muted); font-size:.7rem; margin-top:.08rem; }
+.hint { margin:.3rem 0 0; color:var(--muted); font-size:.7rem; }
+.legend { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.4rem; font-size:.7rem; color:var(--muted); }
+.sw { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:.25rem; vertical-align:middle; }
+.sw.ancre { background: var(--ancre); }
+.sw.reply { background: var(--reply); }
+.sw.quote { background: var(--quote); }
+.sw.repost { background: var(--repost); }
+select, input[type=search] {
+  width:100%; background:var(--panel2); color:var(--ink); border:1px solid var(--border);
+  border-radius:8px; padding:.38rem .5rem; font:inherit;
+}
+.row-checks { display:grid; gap:.22rem; margin-top:.4rem; }
+.row-checks label { display:flex; gap:.4rem; align-items:center; color:var(--ink); margin:0; font-size:.78rem; }
+#treeList, #threadList { overflow:auto; flex:1; padding:.35rem; min-height:0; }
+.tree-item, .thread-item {
+  display:block; width:100%; text-align:left; border:1px solid var(--border); border-radius:8px;
+  padding:.45rem .5rem; margin-bottom:.32rem; cursor:pointer; background:var(--panel2);
+  color: inherit; font: inherit; border-left-width: 3px;
+}
+.tree-item:hover, .thread-item:hover { border-color:#4b5d75; }
+.tree-item.active, .thread-item.sel { border-color: var(--accent); }
+.thread-item.ancre { border-left-color: var(--ancre); }
+.thread-item.reply { border-left-color: var(--reply); }
+.thread-item.quote { border-left-color: var(--quote); }
+.thread-item.repost { border-left-color: var(--repost); }
+.thread-item.parent-row { background: #243041; }
+.thread-item.sel { background: #1f3a38; }
+.top { display:flex; justify-content:space-between; gap:.4rem; font-size:.76rem; }
+.author { color: var(--accent); font-weight:600; }
+.meta { color:var(--muted); font-family:var(--mono); font-size:.66rem; }
+.excerpt {
+  margin:.28rem 0 0; font-size:.76rem; color:var(--ink); display:-webkit-box;
+  -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+}
+.section-label {
+  font-size:.68rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
+  margin: .55rem .15rem .3rem;
+}
+#main { display:flex; flex-direction:column; min-width:0; min-height:0; }
+#toolbar {
+  display:flex; flex-wrap:wrap; gap:.4rem; align-items:center;
+  padding:.42rem .65rem; border-bottom:1px solid var(--border); background:var(--panel);
+  font-size:.8rem;
+}
+.tb-btn {
+  background:var(--panel2); color:var(--ink); border:1px solid var(--border);
+  border-radius:7px; padding:.28rem .5rem; cursor:pointer; font:inherit;
+}
+.sep { width:1px; height:1.05rem; background:var(--border); }
+#canvasWrap { position:relative; flex:1; min-height:480px; overflow:hidden; background:
+  radial-gradient(1200px 600px at 20% 0%, #1a2736 0%, var(--bg) 55%);
+}
+#cv { position:absolute; inset:0; width:100%; height:100%; cursor:grab; }
+#cv.dragging { cursor:grabbing; }
+#hoverTip {
+  position:absolute; pointer-events:none; z-index:5; max-width:320px;
+  background:#121820f2; border:1px solid var(--border); border-radius:10px;
+  padding:.55rem .65rem; font-size:.78rem; display:none; box-shadow:0 10px 30px #0008;
+}
+#hoverTip .ht-badge {
+  display:inline-block; border-radius:999px; padding:.05rem .4rem; font-size:.68rem; margin-right:.3rem;
+}
+#hoverTip .ht-badge.ancre { background:#5a4a1a; color:var(--ancre); }
+#hoverTip .ht-badge.reply { background:#1e3a55; color:#b6dcff; }
+#hoverTip .ht-badge.quote { background:#5a3a14; color:#ffd19a; }
+#hoverTip .ht-badge.repost { background:#3a2d5c; color:#e6dbff; }
+.badge {
+  display:inline-block; border-radius:999px; padding:.05rem .45rem; font-size:.7rem; margin-right:.25rem;
+}
+.badge.ancre { background:#5a4a1a; color:var(--ancre); }
+.badge.reply { background:#1e3a55; color:#b6dcff; }
+.badge.quote { background:#5a3a14; color:#ffd19a; }
+.badge.repost { background:#3a2d5c; color:#e6dbff; }
+.muted { color: var(--muted); }
+#threadMeta { font-size:.72rem; color:var(--muted); margin-top:.25rem; }
+#selDetail { padding:.65rem .75rem; border-top:1px solid var(--border); max-height:34%; overflow:auto; font-size:.82rem; }
+#selDetail:empty { display:none; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#canvasWrap">Aller au graphe</a>
+<div id="app">
+  <aside class="left" aria-label="Contrôles et liste des cascades">
+    <div class="panel-head">
+      <h1>Cascades Bluesky · HMPV</h1>
+      <p class="lede" id="lede">Reply / quote / repost · axe vertical = temps</p>
+      <div class="legend" aria-hidden="true">
+        <span><i class="sw ancre"></i>ancre</span>
+        <span><i class="sw reply"></i>reply</span>
+        <span><i class="sw quote"></i>quote</span>
+        <span><i class="sw repost"></i>repost</span>
+      </div>
+    </div>
+    <div class="panel-head">
+      <label id="viewLabel">Vue interactions</label>
+      <div class="view-grid" id="viewModeRow" role="radiogroup" aria-labelledby="viewLabel">
+        <button type="button" class="view-card active" data-view="ensemble" role="radio" aria-checked="true">
+          <span class="vt">Ensemble</span><span class="vs">Reply + quote + repost</span>
+        </button>
+        <button type="button" class="view-card" data-view="reply" role="radio" aria-checked="false">
+          <span class="vt">Reply seul</span><span class="vs">Cascades de réponses</span>
+        </button>
+        <button type="button" class="view-card" data-view="quote" role="radio" aria-checked="false">
+          <span class="vt">Quote seul</span><span class="vs">Cascades de citations</span>
+        </button>
+        <button type="button" class="view-card" data-view="repost" role="radio" aria-checked="false">
+          <span class="vt">Repost seul</span><span class="vs">Amplification</span>
+        </button>
+        <button type="button" class="view-card" data-view="reply_quote" role="radio" aria-checked="false">
+          <span class="vt">Reply + Quote</span><span class="vs">Sans reposts</span>
+        </button>
+      </div>
+      <p class="hint" id="viewHint">Forêt · Y = temps (haut = ancien, bas = récent). Taille ∝ engagement.</p>
+      <label id="colorLabel">Couleur nœuds / arcs</label>
+      <div class="view-grid" id="colorModeRow" role="radiogroup" aria-labelledby="colorLabel">
+        <button type="button" class="view-card active" data-color="type" role="radio" aria-checked="true">
+          <span class="vt">Type</span><span class="vs">Ancre / reply / quote / repost</span>
+        </button>
+        <button type="button" class="view-card" data-color="lang" role="radio" aria-checked="false">
+          <span class="vt">Langue</span><span class="vs">Champ langs du post (arcs = enfant)</span>
+        </button>
+        <button type="button" class="view-card" data-color="age" role="radio" aria-checked="false">
+          <span class="vt">Âge du compte</span><span class="vs">Nuancier jeune → ancien (createdAt)</span>
+        </button>
+      </div>
+      <div class="legend" id="colorLegend" aria-live="polite"></div>
+      <div class="row-checks">
+        <label><input type="checkbox" id="forestMode" checked> Forêt entière</label>
+        <label><input type="checkbox" id="showAllLabels" checked> Libellés @handle</label>
+        <label><input type="checkbox" id="hideRepostLabels"> Masquer libellés reposts</label>
+      </div>
+      <label for="sortBy">Trier</label>
+      <select id="sortBy">
+        <option value="n_nodes">Nombre de nœuds</option>
+        <option value="subtree_rp">Volume reposts</option>
+        <option value="max_depth">Profondeur</option>
+        <option value="span_h">Durée (h)</option>
+        <option value="root_iso">Date racine</option>
+      </select>
+      <label for="search">Filtrer</label>
+      <input id="search" type="search" placeholder="auteur, texte…">
+      <p class="hint" id="filterStats"></p>
+    </div>
+    <div class="panel-head" style="padding-bottom:.3rem"><label>Cascades</label></div>
+    <div id="treeList" role="listbox" aria-label="Liste des cascades"></div>
+  </aside>
+
+  <section id="main">
+    <div id="toolbar">
+      <button type="button" class="tb-btn" id="btnFit">Recadrer</button>
+      <button type="button" class="tb-btn" id="btnForest">Forêt</button>
+      <button type="button" class="tb-btn" id="btnClearSel">Effacer sélection</button>
+      <span class="sep"></span>
+      <span id="treeTitle">Forêt</span>
+      <span class="sep"></span>
+      <span id="treeStats" class="muted"></span>
+      <span class="sep"></span>
+      <span class="muted">Y = temps ↓ · taille ∝ ♥+↻+💬+❝</span>
+    </div>
+    <div id="canvasWrap">
+      <canvas id="cv" aria-label="Graphe chronologique vertical des cascades"></canvas>
+      <div id="hoverTip" role="tooltip"></div>
+    </div>
+  </section>
+
+  <aside id="sideRight" aria-label="Fil du nœud sélectionné">
+    <div class="panel-head">
+      <h2>Fil du nœud</h2>
+      <p class="lede">Parent · sélection · enfants directs</p>
+      <div id="threadMeta">Cliquez un nœud sur le graphe</div>
+    </div>
+    <div id="threadList"></div>
+    <div id="selDetail"></div>
+  </aside>
+</div>
+
+<script src="forest.js"></script>
+<script>
+(function () {
+  const DATA = window.BSKY_CASCADES;
+  if (!DATA) {
+    document.getElementById("lede").textContent = "forest.js manquant — lancer build_cascades.py";
+    return;
+  }
+
+  const COLORS = {
+    ancre: "#ffe08a",
+    reply: "#7ec4ff",
+    quote: "#ffbf66",
+    repost: "#d4c2ff",
+  };
+  const EDGE_COLORS = {
+    ancre: "#ffe08a",
+    reply: "#9ad2ff",
+    quote: "#ffd08a",
+    repost: "#e4d6ff",
+  };
+  const LANG_PALETTE = {
+    en: "#5b8def",
+    fr: "#3ecf8e",
+    es: "#f0a202",
+    pt: "#e4572e",
+    de: "#9b5de5",
+    it: "#00bbf9",
+    id: "#f15bb5",
+    ja: "#fee440",
+    zh: "#00f5d4",
+    ko: "#9b2226",
+    nl: "#4cc9f0",
+    el: "#b5e48c",
+    ru: "#ff6b6b",
+    tr: "#ffd166",
+    sv: "#48cae4",
+    pl: "#c77dff",
+    "(none)": "#7a8699",
+  };
+  const LANG_FALLBACK = ["#adb5bd", "#868e96", "#495057", "#dee2e6", "#fab005", "#82c91e", "#15aabf", "#be4bdb"];
+  const VIEW_HINT = {
+    ensemble: "Forêt · reply+quote+repost · Y=temps · taille∝engagement.",
+    reply: "Réponses uniquement.",
+    quote: "Citations uniquement.",
+    repost: "Reposts uniquement.",
+    reply_quote: "Reply+quote sans reposts.",
+  };
+  const ALLOWED = {
+    ensemble: new Set(["ancre", "reply", "quote", "repost"]),
+    reply: new Set(["ancre", "reply"]),
+    quote: new Set(["ancre", "quote"]),
+    repost: new Set(["ancre", "repost"]),
+    reply_quote: new Set(["ancre", "reply", "quote"]),
+  };
+
+  let viewMode = "ensemble";
+  let colorMode = "type";
+  let focusId = null;
+  let selectedId = null;
+  let ageMin = (DATA.meta.account_age_days && DATA.meta.account_age_days.min) || 0;
+  let ageMax = (DATA.meta.account_age_days && DATA.meta.account_age_days.max) || 1;
+  if (ageMax <= ageMin) ageMax = ageMin + 1;
+  const langExtra = {};
+  let langExtraI = 0;
+  let layoutNodes = [];
+  let layoutEdges = [];
+  let byId = {};
+  let childrenMap = {};
+  let parentOf = {};
+  let transform = { x: 80, y: 40, k: 1 };
+  let dragging = false;
+  let lastPtr = null;
+  let hoverId = null;
+  let moved = false;
+
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  const tip = document.getElementById("hoverTip");
+  const wrap = document.getElementById("canvasWrap");
+
+  document.getElementById("lede").textContent =
+    `${DATA.meta.window} · ${DATA.meta.n_trees} cascades · ` +
+    `${(DATA.meta.n_reply||0)} reply · ${(DATA.meta.n_quote||0)} quote · ${(DATA.meta.n_repost||0)} repost`;
+
+  function esc(s) {
+    return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+  function fmtNum(n) { return Number(n || 0).toLocaleString("fr-FR"); }
+  function engOf(n) {
+    return (n.likes||0) + (n.reposts||0) + (n.replies||0) + (n.quotes||0);
+  }
+  function forestMode() { return document.getElementById("forestMode").checked; }
+  function showAllLabels() { return document.getElementById("showAllLabels").checked; }
+  function hideRepostLabels() { return document.getElementById("hideRepostLabels").checked; }
+
+  function langOf(n) {
+    const lg = (n && n.lang) || "(none)";
+    return lg || "(none)";
+  }
+  function colorForLang(lg) {
+    if (LANG_PALETTE[lg]) return LANG_PALETTE[lg];
+    if (!langExtra[lg]) {
+      langExtra[lg] = LANG_FALLBACK[langExtraI % LANG_FALLBACK.length];
+      langExtraI += 1;
+    }
+    return langExtra[lg];
+  }
+  /** Nuancier âge : jeune (jaune chaud) → ancien (indigo). */
+  function colorForAge(days) {
+    if (days == null || !Number.isFinite(days)) return "#6c757d";
+    const t = Math.max(0, Math.min(1, (days - ageMin) / (ageMax - ageMin)));
+    // interpolate #ffe566 -> #f4a261 -> #2a9d8f -> #264653 -> #3a0ca3
+    const stops = [
+      [255, 229, 102],
+      [244, 162, 97],
+      [42, 157, 143],
+      [38, 70, 83],
+      [58, 12, 163],
+    ];
+    const x = t * (stops.length - 1);
+    const i = Math.min(stops.length - 2, Math.floor(x));
+    const f = x - i;
+    const a = stops[i], b = stops[i + 1];
+    const r = Math.round(a[0] + (b[0] - a[0]) * f);
+    const g = Math.round(a[1] + (b[1] - a[1]) * f);
+    const bl = Math.round(a[2] + (b[2] - a[2]) * f);
+    return `rgb(${r},${g},${bl})`;
+  }
+  function nodeColor(n) {
+    if (colorMode === "lang") return colorForLang(langOf(n));
+    if (colorMode === "age") return colorForAge(n.account_age_days);
+    return COLORS[n.relation] || "#ddd";
+  }
+  function edgeColor(e) {
+    const child = byId[e.target];
+    if (!child) return EDGE_COLORS[e.relation] || "#ccc";
+    if (colorMode === "lang") return colorForLang(langOf(child));
+    if (colorMode === "age") return colorForAge(child.account_age_days);
+    return EDGE_COLORS[e.relation] || "#ccc";
+  }
+  function updateColorLegend() {
+    const box = document.getElementById("colorLegend");
+    if (colorMode === "type") {
+      box.innerHTML = `
+        <span><i class="sw ancre"></i>ancre</span>
+        <span><i class="sw reply"></i>reply</span>
+        <span><i class="sw quote"></i>quote</span>
+        <span><i class="sw repost"></i>repost</span>`;
+      return;
+    }
+    if (colorMode === "lang") {
+      const counts = DATA.meta.lang_counts || {};
+      const top = Object.entries(counts).slice(0, 10);
+      box.innerHTML = top.map(([k, n]) =>
+        `<span><i class="sw" style="background:${colorForLang(k)}"></i>${esc(k)} (${n})</span>`
+      ).join("");
+      return;
+    }
+    // age
+    const a = DATA.meta.account_age_days || {};
+    const steps = 6;
+    let html = "";
+    for (let i = 0; i < steps; i++) {
+      const t = i / (steps - 1);
+      const days = Math.round(ageMin + t * (ageMax - ageMin));
+      const yrs = (days / 365.25).toFixed(1);
+      html += `<span><i class="sw" style="background:${colorForAge(days)}"></i>${yrs}a</span>`;
+    }
+    html += `<span class="muted"> · n=${a.n || "—"} · médiane ${a.p50 != null ? (a.p50/365.25).toFixed(1)+"a" : "—"}</span>`;
+    box.innerHTML = html;
+  }
+
+  function treePassesView(tree) {
+    if (viewMode === "ensemble") return tree.n_nodes >= 2;
+    if (viewMode === "reply") return (tree.n_reply || 0) >= 1;
+    if (viewMode === "quote") return (tree.n_quote || 0) >= 1;
+    if (viewMode === "repost") return (tree.n_repost || 0) >= 1;
+    if (viewMode === "reply_quote") return ((tree.n_reply || 0) + (tree.n_quote || 0)) >= 1;
+    return true;
+  }
+
+  function filteredPart(tree) {
+    const allow = ALLOWED[viewMode];
+    const nodes = tree.nodes.filter((n) => allow.has(n.relation));
+    const ids = new Set(nodes.map((n) => n.id));
+    const edges = tree.edges.filter((e) => ids.has(e.source) && ids.has(e.target) && allow.has(e.relation));
+    const keep = new Set();
+    edges.forEach((e) => { keep.add(e.source); keep.add(e.target); });
+    if (keep.size === 0) return { nodes: [], edges: [] };
+    keep.add(tree.racine_id);
+    const nodes2 = nodes.filter((n) => keep.has(n.id));
+    if (nodes2.length < 2) return { nodes: [], edges: [] };
+    return { nodes: nodes2, edges, tree };
+  }
+
+  function sortedTrees() {
+    const q = (document.getElementById("search").value || "").trim().toLowerCase();
+    const key = document.getElementById("sortBy").value;
+    let trees = DATA.trees.filter(treePassesView);
+    if (q) {
+      trees = trees.filter((t) => {
+        const blob = `${t.root_author||""} ${t.root_text||""} ${t.racine_id}`.toLowerCase();
+        return blob.includes(q) || (t.nodes||[]).some((n) => (n.author||"").toLowerCase().includes(q));
+      });
+    }
+    const cmp = {
+      n_nodes: (a,b) => b.n_nodes - a.n_nodes,
+      subtree_rp: (a,b) => b.subtree_rp - a.subtree_rp,
+      max_depth: (a,b) => b.max_depth - a.max_depth,
+      span_h: (a,b) => b.span_h - a.span_h,
+      root_iso: (a,b) => String(a.root_iso||"").localeCompare(String(b.root_iso||"")),
+    }[key] || ((a,b) => b.n_nodes - a.n_nodes);
+    return trees.slice().sort(cmp);
+  }
+
+  function renderList() {
+    const trees = sortedTrees();
+    document.getElementById("filterStats").textContent =
+      `${trees.length} cascade(s) · vue « ${viewMode} »` +
+      (forestMode() ? " · forêt" : " · cascade seule");
+    const box = document.getElementById("treeList");
+    box.innerHTML = trees.map((t) => `
+      <div class="tree-item ${t.id===focusId?"active":""}" role="option" aria-selected="${t.id===focusId}" data-id="${esc(t.id)}">
+        <div class="top">
+          <span class="author">@${esc(t.root_author||"?")}</span>
+          <span class="meta">${t.n_nodes} n · d${t.max_depth}</span>
+        </div>
+        <div class="meta">RP ${t.n_reply||0} · QT ${t.n_quote||0} · RT ${t.n_repost||0} · ${t.span_h}h</div>
+        <div class="excerpt">${esc(t.root_text||"")}</div>
+      </div>`).join("") || `<p class="muted" style="padding:.6rem">Aucune cascade.</p>`;
+    box.querySelectorAll(".tree-item").forEach((el) => {
+      el.addEventListener("click", () => {
+        focusId = el.getAttribute("data-id");
+        if (!forestMode()) rebuild();
+        else {
+          document.querySelectorAll(".tree-item").forEach((x) => {
+            const on = x.getAttribute("data-id") === focusId;
+            x.classList.toggle("active", on);
+            x.setAttribute("aria-selected", on ? "true" : "false");
+          });
+          const focused = layoutNodes.filter((n) => n.treeId === focusId);
+          if (focused.length) fitToNodes(focused);
+          draw();
+        }
+      });
+    });
+    rebuild();
+  }
+
+  /** Taille clairement pilotée par l'engagement cumulé. */
+  function radiusOf(n) {
+    const eng = engOf(n);
+    const base = n.relation === "ancre" ? 8 : n.relation === "repost" ? 4 : 6;
+    // log1p pour les hubs, plancher lisible
+    const r = base + 3.2 * Math.log1p(eng) + 0.35 * Math.sqrt(eng);
+    return Math.max(4.5, Math.min(34, r));
+  }
+
+  function layoutForest(parts) {
+    layoutNodes = [];
+    layoutEdges = [];
+    byId = {};
+    childrenMap = {};
+    parentOf = {};
+    if (!parts.length) return;
+
+    let tMin = Infinity, tMax = -Infinity;
+    for (const p of parts) {
+      for (const n of p.nodes) {
+        if (n.t == null) continue;
+        if (n.t < tMin) tMin = n.t;
+        if (n.t > tMax) tMax = n.t;
+      }
+    }
+    if (!Number.isFinite(tMin)) return;
+    const tSpan = Math.max(tMax - tMin, 1);
+    const spanH = tSpan / 3600;
+    const pxPerHour = spanH <= 6 ? 70 : spanH <= 24 ? 28 : spanH <= 168 ? 10 : spanH <= 720 ? 4 : 1.8;
+    const allNodes = parts.flatMap((p) => p.nodes);
+    const nRt = allNodes.filter((n) => n.relation === "repost").length;
+    const minGap = 14;
+    const timeHeight = Math.max(allNodes.length * 10, spanH * pxPerHour, 600);
+    const LANE_W = nRt > 200 ? 75 : 100;
+    const PAD_L = 120, PAD_T = 50;
+    const rootLane = {};
+    parts.forEach((p, i) => {
+      const side = (i % 2 === 0) ? 1 : -1;
+      rootLane[p.tree.racine_id] = side * (Math.floor(i / 2) + 1);
+    });
+    if (parts.length === 1) rootLane[parts[0].tree.racine_id] = 0;
+
+    const placed = [];
+    const edgeBuf = [];
+
+    for (const part of parts) {
+      const tree = part.tree;
+      const root = tree.racine_id;
+      const localById = Object.fromEntries(part.nodes.map((n) => [n.id, n]));
+      const children = {};
+      part.edges.forEach((e) => { (children[e.source] ||= []).push(e.target); });
+      Object.values(children).forEach((arr) => arr.sort((a, b) => (localById[a].t - localById[b].t) || a.localeCompare(b)));
+
+      const laneOf = {};
+      laneOf[root] = rootLane[root] || 0;
+      const heads = (children[root] || []).filter((c) => localById[c]);
+      let left = -1, right = 1;
+      for (let i = 0; i < heads.length; i++) {
+        laneOf[heads[i]] = laneOf[root] + ((i % 2 === 0) ? right++ : left--) * 0.85;
+      }
+      for (const n of part.nodes) {
+        if (n.id === root) continue;
+        let cur = n.id, head = n.id;
+        const guard = new Set();
+        while (localById[cur] && localById[cur].parent_id && localById[cur].parent_id !== root && !guard.has(cur)) {
+          guard.add(cur);
+          cur = localById[cur].parent_id;
+          head = cur;
+        }
+        if (heads.includes(n.id)) head = n.id;
+        if (laneOf[head] == null) laneOf[head] = laneOf[root] + 1;
+        const depthFromHead = n.id === head ? 0 : Math.max(0, (n.depth || 0) - (localById[head]?.depth || 1));
+        const sign = Math.sign(laneOf[head] - laneOf[root]) || 1;
+        laneOf[n.id] = laneOf[head] + sign * depthFromHead * (n.relation === "repost" ? 0.4 : 0.32);
+      }
+
+      for (const n of part.nodes) {
+        placed.push({
+          ...n,
+          eng: engOf(n),
+          treeId: tree.id,
+          rootId: root,
+          lane: laneOf[n.id] ?? laneOf[root] ?? 0,
+          py: PAD_T + ((n.t - tMin) / tSpan) * timeHeight,
+          r: radiusOf(n),
+        });
+      }
+      for (const e of part.edges) edgeBuf.push({ ...e, treeId: tree.id });
+    }
+
+    placed.sort((a, b) => (a.t - b.t) || a.id.localeCompare(b.id));
+    for (let i = 1; i < placed.length; i++) {
+      const prev = placed[i - 1], n = placed[i];
+      const gap = Math.max(minGap, (n.relation === "repost" || prev.relation === "repost") ? n.r + prev.r + 4 : minGap);
+      if (n.py < prev.py + gap) n.py = prev.py + gap;
+    }
+
+    const laneMin = Math.min(0, ...placed.map((n) => n.lane));
+    for (const n of placed) n.px = PAD_L + (n.lane - laneMin) * LANE_W + 220;
+
+    placed.sort((a, b) => a.py - b.py || a.px - b.px);
+    const limit = Math.min(placed.length, 6000);
+    for (let i = 0; i < limit; i++) {
+      for (let j = i + 1; j < limit; j++) {
+        const a = placed[i], b = placed[j];
+        if (b.py - a.py > Math.max(a.r + b.r + 10, 30)) break;
+        const minDx = a.r + b.r + 14;
+        const dx = b.px - a.px;
+        if (Math.abs(dx) < minDx) {
+          const push = (minDx - Math.abs(dx)) / 2 + 2;
+          if (dx >= 0) { b.px += push; a.px -= push; }
+          else { b.px -= push; a.px += push; }
+        }
+      }
+    }
+
+    layoutNodes = placed;
+    byId = Object.fromEntries(layoutNodes.map((n) => [n.id, n]));
+    childrenMap = {};
+    parentOf = {};
+    const pos = Object.fromEntries(layoutNodes.map((n) => [n.id, n]));
+    layoutEdges = edgeBuf.map((e) => {
+      parentOf[e.target] = e.source;
+      (childrenMap[e.source] ||= []).push(e.target);
+      return {
+        ...e,
+        x1: pos[e.source]?.px, y1: pos[e.source]?.py,
+        x2: pos[e.target]?.px, y2: pos[e.target]?.py,
+      };
+    }).filter((e) => e.x1 != null && e.x2 != null);
+    Object.values(childrenMap).forEach((arr) => arr.sort((a, b) => (byId[a]?.t || 0) - (byId[b]?.t || 0)));
+
+    layoutNodes._tMin = tMin;
+    layoutNodes._tMax = tMax;
+  }
+
+  function rebuild() {
+    const trees = sortedTrees();
+    let parts;
+    if (forestMode()) {
+      parts = trees.map(filteredPart).filter((p) => p.nodes.length >= 2);
+    } else {
+      const one = trees.find((t) => t.id === focusId) || trees[0];
+      focusId = one ? one.id : null;
+      parts = one ? [filteredPart(one)].filter((p) => p.nodes.length >= 2) : [];
+    }
+    layoutForest(parts);
+    if (selectedId && !byId[selectedId]) {
+      selectedId = null;
+      renderThread(null);
+    } else if (selectedId) {
+      renderThread(selectedId);
+    }
+
+    const nAuth = new Set(layoutNodes.map((n) => n.author).filter(Boolean)).size;
+    document.getElementById("treeTitle").textContent = forestMode()
+      ? `Forêt · ${parts.length} cascades`
+      : (focusId ? `@${(DATA.trees.find((t)=>t.id===focusId)||{}).root_author || "?"} · ${focusId}` : "—");
+    document.getElementById("treeStats").textContent =
+      `${layoutNodes.length} nœuds · ${nAuth} auteurs · ${layoutEdges.length} arcs`;
+    document.querySelectorAll(".tree-item").forEach((el) => {
+      const on = el.getAttribute("data-id") === focusId;
+      el.classList.toggle("active", on);
+      el.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    fitView();
+    draw();
+  }
+
+  function cardHtml(n, { cls = "", indent = 0 } = {}) {
+    if (!n) return "";
+    return `
+      <button type="button" class="thread-item ${esc(n.relation)} ${cls}" data-nid="${esc(n.id)}" style="margin-left:${indent}px">
+        <div class="top">
+          <span class="author">@${esc(n.author || "?")}</span>
+          <span class="meta">${esc(n.relation)} · eng ${fmtNum(engOf(n))}</span>
+        </div>
+        <div class="meta">${n.iso ? new Date(n.iso).toLocaleString("fr-FR") : ""} · lang ${esc(langOf(n))} · âge ${n.account_age_days!=null?(n.account_age_days/365.25).toFixed(1)+"a":"—"} · ♥${fmtNum(n.likes)} ↻${fmtNum(n.reposts)}</div>
+        <div class="excerpt">${esc(n.text || "")}</div>
+      </button>`;
+  }
+
+  function renderThread(id) {
+    const list = document.getElementById("threadList");
+    const meta = document.getElementById("threadMeta");
+    const detail = document.getElementById("selDetail");
+    if (!id || !byId[id]) {
+      meta.textContent = "Cliquez un nœud sur le graphe";
+      list.innerHTML = `<p class="muted" style="padding:.5rem">Parent et enfants apparaîtront ici.</p>`;
+      detail.innerHTML = "";
+      return;
+    }
+    const n = byId[id];
+    const parent = n.parent_id ? byId[n.parent_id] : (parentOf[id] ? byId[parentOf[id]] : null);
+    const kids = (childrenMap[id] || []).map((cid) => byId[cid]).filter(Boolean);
+    meta.textContent =
+      `${kids.length} enfant(s) · parent ${parent ? "oui" : "non"} · eng ${fmtNum(engOf(n))} · ${n.treeId || ""}`;
+
+    let html = "";
+    if (parent) {
+      html += `<div class="section-label">Parent</div>`;
+      html += cardHtml(parent, { cls: "parent-row", indent: 0 });
+    } else {
+      html += `<div class="section-label">Parent</div><p class="muted" style="padding:.25rem .4rem">Aucun (racine / ancre)</p>`;
+    }
+    html += `<div class="section-label">Sélection</div>`;
+    html += cardHtml(n, { cls: "sel", indent: parent ? 10 : 0 });
+    html += `<div class="section-label">Enfants directs (${kids.length})</div>`;
+    if (!kids.length) {
+      html += `<p class="muted" style="padding:.25rem .4rem">Aucun enfant visible dans cette vue</p>`;
+    } else {
+      html += kids.map((c) => cardHtml(c, { indent: 18 })).join("");
+    }
+    list.innerHTML = html;
+    list.querySelectorAll(".thread-item").forEach((btn) => {
+      btn.addEventListener("click", () => selectNode(btn.getAttribute("data-nid"), { scroll: true }));
+    });
+
+    const ageY = n.account_age_days != null ? (n.account_age_days / 365.25).toFixed(2) + " ans" : "—";
+    detail.innerHTML = `
+      <div><span class="badge ${esc(n.relation)}">${esc(n.relation)}</span>
+      <strong>${esc(n.author_name || n.author || "")}</strong>
+      <span class="muted">@${esc(n.author || "")}</span></div>
+      <div class="muted" style="margin-top:.25rem">${n.iso ? new Date(n.iso).toLocaleString("fr-FR") : ""} ·
+        engagement ${fmtNum(engOf(n))} (♥${fmtNum(n.likes)} · ↻${fmtNum(n.reposts)} · 💬${fmtNum(n.replies)} · ❝${fmtNum(n.quotes)})
+        · langue <strong>${esc(langOf(n))}</strong>
+        · âge compte <strong>${ageY}</strong>
+        · profondeur ${n.depth || 0}</div>
+      <p style="white-space:pre-wrap;margin:.45rem 0">${esc(n.text || "")}</p>
+      ${n.url ? `<a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">Ouvrir sur Bluesky</a>` : ""}`;
+  }
+
+  function selectNode(id, { scroll = false } = {}) {
+    if (!id || !byId[id]) return;
+    selectedId = id;
+    focusId = byId[id].treeId || focusId;
+    renderThread(id);
+    document.querySelectorAll(".tree-item").forEach((el) => {
+      const on = el.getAttribute("data-id") === focusId;
+      el.classList.toggle("active", on);
+      el.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    if (scroll) {
+      const n = byId[id];
+      if (n) fitToNodes([n]);
+    }
+    draw();
+  }
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    cv.width = Math.max(1, Math.floor(w * dpr));
+    cv.height = Math.max(1, Math.floor(h * dpr));
+    cv.style.width = w + "px";
+    cv.style.height = h + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function fitToNodes(nodes) {
+    if (!nodes.length) return;
+    const xs = nodes.map((n) => n.px);
+    const ys = nodes.map((n) => n.py);
+    const minX = Math.min(...xs) - 80, maxX = Math.max(...xs) + 160;
+    const minY = Math.min(...ys) - 40, maxY = Math.max(...ys) + 40;
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    const k = Math.min(w / Math.max(maxX - minX, 1), h / Math.max(maxY - minY, 1), 1.8) * 0.88;
+    transform.k = Math.max(0.08, k);
+    transform.x = w / 2 - transform.k * ((minX + maxX) / 2);
+    transform.y = h / 2 - transform.k * ((minY + maxY) / 2);
+  }
+  function fitView() { fitToNodes(layoutNodes); }
+
+  function drawAxis(w, h) {
+    if (!layoutNodes.length) return;
+    const tMin = layoutNodes._tMin, tMax = layoutNodes._tMax;
+    const y0 = Math.min(...layoutNodes.map((n) => n.py));
+    const y1 = Math.max(...layoutNodes.map((n) => n.py));
+    ctx.save();
+    ctx.fillStyle = "rgba(15,20,27,0.88)";
+    ctx.fillRect(0, 0, 78, h);
+    ctx.strokeStyle = "#3b4b61";
+    ctx.beginPath(); ctx.moveTo(78, 0); ctx.lineTo(78, h); ctx.stroke();
+    ctx.fillStyle = "#6fe0d7";
+    ctx.font = "bold 11px var(--mono)";
+    ctx.fillText("TEMPS ↓", 10, 18);
+    ctx.font = "10px var(--mono)";
+    ctx.fillStyle = "#a8b6c8";
+    ctx.fillText("ancien", 10, 34);
+    for (let i = 0; i < 6; i++) {
+      const tt = tMin + (i / 5) * (tMax - tMin);
+      const y = y0 + (i / 5) * (y1 - y0);
+      const sy = transform.y + transform.k * y;
+      if (sy < 40 || sy > h - 10) continue;
+      ctx.strokeStyle = "rgba(70,90,115,0.85)";
+      ctx.beginPath(); ctx.moveTo(78, sy); ctx.lineTo(w, sy); ctx.stroke();
+      const d = new Date(tt * 1000);
+      ctx.fillStyle = "#d7e1ee";
+      ctx.fillText(d.toLocaleString("fr-FR", { year:"2-digit", month:"short", day:"2-digit" }), 8, sy - 3);
+      ctx.fillStyle = "#a8b6c8";
+      ctx.fillText(d.toLocaleString("fr-FR", { hour:"2-digit", minute:"2-digit" }), 8, sy + 10);
+    }
+    ctx.fillStyle = "#a8b6c8";
+    ctx.fillText("récent", 10, h - 12);
+    ctx.restore();
+  }
+
+  function labelFor(n) {
+    return (n.author || "").replace(/\.bsky\.social$/, "").slice(0, 22);
+  }
+  function shouldLabel(n) {
+    if (!showAllLabels()) return n.relation === "ancre" || n.id === selectedId;
+    if (hideRepostLabels() && n.relation === "repost" && n.id !== selectedId) return false;
+    if (n.id === selectedId || n.relation === "ancre") return true;
+    if (transform.k < 0.25) return n.relation !== "repost" && (n.depth || 0) <= 1;
+    if (transform.k < 0.45) return n.relation !== "repost";
+    return true;
+  }
+
+  function draw() {
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+    if (!layoutNodes.length) {
+      ctx.fillStyle = "#a8b6c8";
+      ctx.font = "14px var(--font)";
+      ctx.fillText("Aucun nœud pour ces filtres.", 100, 80);
+      return;
+    }
+    drawAxis(w, h);
+    ctx.save();
+    ctx.translate(transform.x, transform.y);
+    ctx.scale(transform.k, transform.k);
+
+    const selKids = selectedId ? new Set(childrenMap[selectedId] || []) : null;
+    const selParent = selectedId ? (parentOf[selectedId] || byId[selectedId]?.parent_id) : null;
+
+    for (const e of layoutEdges) {
+      const dimTree = focusId && e.treeId !== focusId;
+      const related = selectedId && (e.source === selectedId || e.target === selectedId);
+      ctx.strokeStyle = edgeColor(e);
+      ctx.globalAlpha = dimTree ? 0.1 : (selectedId ? (related ? 1 : 0.28) : 0.92);
+      ctx.lineWidth = related ? 2.6 : (e.relation === "repost" ? 1.4 : 2.0);
+      ctx.beginPath();
+      const mx = (e.x1 + e.x2) / 2;
+      ctx.moveTo(e.x1, e.y1);
+      ctx.bezierCurveTo(mx, e.y1, mx, e.y2, e.x2, e.y2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    for (const n of layoutNodes) {
+      const dimTree = focusId && n.treeId !== focusId;
+      const isSel = n.id === selectedId;
+      const isRel = selectedId && (isSel || n.id === selParent || (selKids && selKids.has(n.id)));
+      ctx.globalAlpha = dimTree ? 0.12 : (selectedId ? (isRel ? 1 : 0.35) : 1);
+      const fill = nodeColor(n);
+
+      // soft glow for visibility
+      ctx.beginPath();
+      ctx.fillStyle = fill;
+      ctx.globalAlpha *= 0.35;
+      ctx.arc(n.px, n.py, n.r + 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = dimTree ? 0.12 : (selectedId ? (isRel ? 1 : 0.35) : 1);
+
+      ctx.beginPath();
+      ctx.fillStyle = fill;
+      ctx.arc(n.px, n.py, n.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (isSel || n.id === hoverId || n.relation === "ancre") {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = isSel ? 2.8 : (n.relation === "ancre" ? 2.1 : 1.3);
+        ctx.stroke();
+      }
+
+      if (!dimTree && shouldLabel(n)) {
+        const lab = labelFor(n);
+        if (lab) {
+          const fs = Math.max(9, Math.min(13, 11 / Math.sqrt(Math.max(transform.k, 0.2))));
+          ctx.font = `${(n.relation === "ancre" || isSel) ? "700 " : ""}${fs}px var(--font)`;
+          ctx.fillStyle = isSel ? "#ffffff" : (n.relation === "ancre" ? "#fff3c4" : "#f2f6fb");
+          ctx.fillText("@" + lab, n.px + n.r + 5, n.py + 3);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  function worldFromEvent(ev) {
+    const rect = cv.getBoundingClientRect();
+    return {
+      x: (ev.clientX - rect.left - transform.x) / transform.k,
+      y: (ev.clientY - rect.top - transform.y) / transform.k,
+    };
+  }
+  function hitTest(x, y) {
+    let best = null, bestD = Infinity;
+    for (const n of layoutNodes) {
+      const d = Math.hypot(n.px - x, n.py - y);
+      if (d <= n.r + 5 && d < bestD) { best = n; bestD = d; }
+    }
+    return best;
+  }
+
+  function showTip(n, ev) {
+    if (!n) { tip.style.display = "none"; return; }
+    const rect = wrap.getBoundingClientRect();
+    tip.style.display = "block";
+    tip.style.left = Math.min(ev.clientX - rect.left + 14, rect.width - 330) + "px";
+    tip.style.top = Math.min(ev.clientY - rect.top + 14, rect.height - 120) + "px";
+    const ageY = n.account_age_days != null ? (n.account_age_days / 365.25).toFixed(1) + "a" : "—";
+    tip.innerHTML = `
+      <span class="ht-badge ${esc(n.relation)}">${esc(n.relation)}</span>
+      <strong>@${esc(n.author||"?")}</strong>
+      <div class="muted">${n.iso ? new Date(n.iso).toLocaleString("fr-FR") : ""} · eng ${fmtNum(engOf(n))} · lang ${esc(langOf(n))} · âge ${ageY}</div>
+      <div style="margin-top:.3rem">${esc((n.text||"").slice(0,180))}</div>`;
+  }
+
+  cv.addEventListener("pointerdown", (ev) => {
+    dragging = true; moved = false; lastPtr = { x: ev.clientX, y: ev.clientY };
+    cv.classList.add("dragging");
+    cv.setPointerCapture(ev.pointerId);
+  });
+  cv.addEventListener("pointerup", (ev) => {
+    dragging = false; cv.classList.remove("dragging");
+    try { cv.releasePointerCapture(ev.pointerId); } catch(_){}
+  });
+  cv.addEventListener("pointermove", (ev) => {
+    if (dragging && lastPtr) {
+      const dx = ev.clientX - lastPtr.x, dy = ev.clientY - lastPtr.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+      transform.x += dx; transform.y += dy;
+      lastPtr = { x: ev.clientX, y: ev.clientY };
+      draw();
+      return;
+    }
+    const n = hitTest(worldFromEvent(ev).x, worldFromEvent(ev).y);
+    hoverId = n?.id || null;
+    showTip(n, ev);
+    draw();
+  });
+  cv.addEventListener("click", (ev) => {
+    if (moved) return;
+    const n = hitTest(worldFromEvent(ev).x, worldFromEvent(ev).y);
+    if (n) selectNode(n.id);
+  });
+  cv.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    const rect = cv.getBoundingClientRect();
+    const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+    const factor = Math.exp(-ev.deltaY * 0.0012);
+    const k2 = Math.min(4, Math.max(0.06, transform.k * factor));
+    transform.x = mx - (mx - transform.x) * (k2 / transform.k);
+    transform.y = my - (my - transform.y) * (k2 / transform.k);
+    transform.k = k2;
+    draw();
+  }, { passive: false });
+
+  document.getElementById("btnFit").addEventListener("click", () => { fitView(); draw(); });
+  document.getElementById("btnForest").addEventListener("click", () => {
+    document.getElementById("forestMode").checked = true;
+    focusId = null;
+    selectedId = null;
+    renderThread(null);
+    renderList();
+  });
+  document.getElementById("btnClearSel").addEventListener("click", () => {
+    selectedId = null;
+    renderThread(null);
+    draw();
+  });
+  document.getElementById("forestMode").addEventListener("change", () => renderList());
+  document.getElementById("showAllLabels").addEventListener("change", draw);
+  document.getElementById("hideRepostLabels").addEventListener("change", draw);
+  document.getElementById("sortBy").addEventListener("change", renderList);
+  document.getElementById("search").addEventListener("input", () => {
+    clearTimeout(window.__sT); window.__sT = setTimeout(renderList, 120);
+  });
+  document.getElementById("viewModeRow").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-view]");
+    if (!btn) return;
+    viewMode = btn.getAttribute("data-view");
+    document.querySelectorAll("#viewModeRow .view-card").forEach((b) => {
+      const on = b === btn;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-checked", on ? "true" : "false");
+    });
+    document.getElementById("viewHint").textContent = VIEW_HINT[viewMode] || "";
+    renderList();
+  });
+
+  document.getElementById("colorModeRow").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-color]");
+    if (!btn) return;
+    colorMode = btn.getAttribute("data-color");
+    document.querySelectorAll("#colorModeRow .view-card").forEach((b) => {
+      const on = b === btn;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-checked", on ? "true" : "false");
+    });
+    updateColorLegend();
+    draw();
+  });
+
+  window.addEventListener("resize", resize);
+  updateColorLegend();
+  resize();
+  renderList();
+})();
+</script>
+</body>
+</html>

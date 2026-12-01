@@ -33,3 +33,6 @@ https://mshubeco.github.io/heat-flux-continu/cp-explorer-hmpv/ngram-filiation/ng
 **Publications @silvano_trotta (7 corpus) :**  
 https://mshubeco.github.io/heat-flux-continu/silvano-trotta/  
 Fichier : `silvano-trotta/index.html`
+
+**Cascades Bluesky HMPV (reply/quote/repost) :**  
+https://mshubeco.github.io/heat-flux-continu/bluesky-hmpv-cascades/
