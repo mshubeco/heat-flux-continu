@@ -719,24 +719,34 @@ def modality_meta_for(time_bin: str) -> dict:
         }
         if k.startswith("coupled"):
             out[k]["mid2_label"] = mid2.get(k, "MID₂ (tenseur 2)")
+        # Libellés des 3 facteurs CP (A×B×C) — indépendants du vocabulaire « users/temps »
+        out[k]["mode0_label"] = "Émetteurs"
+        out[k]["mode2_label"] = None  # rempli si ≠ temps
         if k in {"ucdrt", "ucdng"}:
             out[k]["has_time"] = False
+            out[k]["mode2_label"] = (
+                "Cibles RT" if k == "ucdrt" else "N-grammes"
+            )
+            out[k]["mid2_label"] = out[k]["mode2_label"] + " (facteur C)"
         if k in alt_meta:
             hu, ht, mk = alt_meta[k]
             out[k]["has_users"] = hu
             out[k]["has_time"] = ht
             out[k]["mode0_kind"] = mk
             if k == "uhturt":
-                out[k]["mid2_label"] = "Cibles RT (mode 3)"
+                out[k]["mode2_label"] = "Cibles RT"
+                out[k]["mid2_label"] = "Cibles RT (facteur C)"
             elif k in {"uhturl", "ungurl"}:
-                out[k]["mid2_label"] = "URLs (mode 3)"
-            elif not hu:
-                # mode0 = objet ; mid_label = mode1 ; mode2 = temps
+                out[k]["mode2_label"] = "URLs"
+                out[k]["mid2_label"] = "URLs (facteur C)"
+            if not hu:
                 out[k]["mode0_label"] = {
                     "hashtag": "Hashtags",
                     "ngram": "N-grammes",
                     "url": "URLs",
-                }.get(mk, "Entités")
+                }.get(mk, "Entités (facteur A)")
+            else:
+                out[k]["mode0_label"] = "Émetteurs"
     return out
 
 
@@ -2957,8 +2967,8 @@ def aggregate_modality(
         "nghtt": "n-grammes",
     }
     as_ngram_mid = key in ngram_keys or key in {"ungurl"}
-    as_account_mid = key in {"uut", "uhturt"}
-    as_ht_mid = key in {"uht", "uht_orig", "uhturl", "nghtt", "coupled_uht_umed_orig"}
+    as_account_mid = key == "uut"
+    as_ht_mid = key in {"uht", "uht_orig", "uhturl", "uhturt", "nghtt", "coupled_uht_umed_orig"}
     mid_list = mid_rows(
         mid_ids,
         B,
@@ -3002,7 +3012,7 @@ def aggregate_modality(
 
 
 def _label_mid_for_key(key: str, mid_id: str, sn: dict[str, str]) -> str:
-    if key in {"uut", "uhturt"} or key.endswith("_uut"):
+    if key == "uut" or (key.endswith("_uut") and "ubigram" not in key):
         return "@" + str(sn.get(mid_id, mid_id)).lstrip("@")
     if key == "ucort" or key in {"coupled_ucort_uurlt_orig"}:
         au = sn.get(f"author_of:{mid_id}")
@@ -3030,7 +3040,7 @@ def _label_mid_for_key(key: str, mid_id: str, sn: dict[str, str]) -> str:
         if key == "ngurlt":
             return str(mid_id)
         return str(mid_id).replace("_", " ")
-    if key in {"uht", "uht_orig", "uhturl", "coupled_uht_umed_orig"}:
+    if key in {"uht", "uht_orig", "uhturl", "uhturt", "coupled_uht_umed_orig"}:
         return "#" + str(mid_id).lstrip("#")
     if key == "hturlt":
         return str(mid_id)
@@ -3327,7 +3337,8 @@ def build_modality_payload(
         "blurb": meta["blurb"],
         "mid_label": meta["mid_label"],
         "mid2_label": meta.get("mid2_label"),
-        "mode0_label": meta.get("mode0_label"),
+        "mode0_label": meta.get("mode0_label") or ("Émetteurs" if has_users else "Facteur A"),
+        "mode2_label": meta.get("mode2_label"),
         "modes": meta.get("modes") or meta["label"],
         "coupled": meta["coupled"],
         "has_users": has_users,

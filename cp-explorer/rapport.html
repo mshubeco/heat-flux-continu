@@ -436,8 +436,8 @@ tr:hover td { background:#f7fafb; }
     <div id="chartDims" class="plot"></div>
     <p class="cap"><b>Taille</b> — effectifs users vs objets mid (échelle du tenseur, pas un « score »).</p>
     <table id="overviewTable"><thead><tr>
-      <th>Tenseur (a × b × c)</th><th>Users</th><th>Objets</th><th>Bins temps</th>
-      <th>Top comptes révélés</th><th>Top objets (MID)</th>
+      <th>Tenseur (A × B × C)</th><th>Facteur A</th><th>Facteur B</th><th>Facteur C</th>
+      <th>Top A (Σ |A|)</th><th>Top B (Σ |B|)</th>
     </tr></thead><tbody></tbody></table>
   </section>
 
@@ -603,6 +603,36 @@ function tensorModes(m){
 
 function formatModesHtml(modesStr){
   return esc(modesStr).replace(/×/g, '<span class="op">×</span>').replace(/∥/g, '<span class="op">∥</span>');
+}
+
+/** Libellés des 3 facteurs CP (A×B×C) selon la config — jamais forcer « Acteurs/Temps ». */
+const NO_USER_KEYS = new Set(["hturlt","ngurlt","nghtt"]);
+const NO_TIME_KEYS = new Set(["ucdrt","ucdng","uhturl","ungurl","uhturt"]);
+function axisMeta(m){
+  const key = m?.key || "";
+  const tlab = ((DATA.meta||{}).time_bin_fr || (DATA.meta||{}).time_bin || "temps");
+  const hasUsers = (m.has_users != null) ? !!m.has_users : !NO_USER_KEYS.has(key);
+  const hasTime = (m.has_time != null) ? !!m.has_time : !NO_TIME_KEYS.has(key);
+  const mode0Fallback = {
+    hturlt: "Hashtags", ngurlt: "N-grammes", nghtt: "N-grammes",
+  };
+  const mode2Fallback = {
+    ucdrt: "Cibles RT", ucdng: "N-grammes",
+    uhturl: "URLs", ungurl: "URLs", uhturt: "Cibles RT",
+  };
+  const mode0 = m.mode0_label
+    || (hasUsers ? "Émetteurs" : (mode0Fallback[key] || "Facteur A"));
+  const mode1 = m.mid_label || "Objets (facteur B)";
+  let mode2 = m.mode2_label || null;
+  if (!mode2) {
+    if (!hasTime) {
+      const raw = m.mid2_label || mode2Fallback[key] || "Facteur C";
+      mode2 = String(raw).replace(/\s*\(mode 3\)\s*$/i, "").replace(/\s*\(facteur C\)\s*$/i, "");
+    } else {
+      mode2 = String(tlab).charAt(0).toUpperCase() + String(tlab).slice(1);
+    }
+  }
+  return { hasUsers, hasTime, mode0, mode1, mode2, tlab };
 }
 
 const CFG_BLURBS = {
@@ -997,9 +1027,19 @@ function paintComparatif(){
 function modSectionHtml(m, grain){
   const dk = domKey(grain, m.key);
   const tab = grain === "hour" ? "mod-hour-" + m.key : "mod-" + m.key;
-  const meta = grain === "hour" ? (DATA_HOUR.meta || {}) : (DATA.meta || {});
-  const tlab = meta.time_bin_fr || meta.time_bin || (grain === "hour" ? "heure" : "jour");
+  const ax = axisMeta(m);
   const grainTag = grain === "hour" ? `<span class="code">horaire</span>` : "";
+  const facCTab = ax.hasTime
+    ? `${esc(ax.mode2)} (tous rangs)`
+    : `${esc(ax.mode2)} — facteur C (tous rangs)`;
+  const facCCap = ax.hasTime
+    ? `Poids du facteur <b>${esc(ax.mode2)}</b> pour chaque composante (non tronqué).`
+    : `Contribution CP du facteur C (<b>${esc(ax.mode2)}</b>) — ce tenseur n’a <b>pas</b> d’axe temps.`;
+  const sec1Title = `1 · Facteurs A × B — ${esc(ax.mode0)} &amp; ${esc(ax.mode1)}`;
+  const sec2Title = ax.hasTime
+    ? `2 · Facteur C — ${esc(ax.mode2)}`
+    : `2 · Facteur C — ${esc(ax.mode2)} <span class="hint">(pas un axe temps)</span>`;
+  const foldActorsLabel = ax.hasUsers ? "Émetteurs &amp; pubs" : esc(ax.mode0);
   return `
     <section class="panel section-mod tab-panel" id="panel-mod-${dk}" data-tab="${tab}" data-grain="${grain}" data-key="${esc(m.key)}" role="tabpanel" hidden>
       <div class="mod-banner">
@@ -1012,28 +1052,13 @@ function modSectionHtml(m, grain){
         </div>
       </div>
       <div class="kpi">
-        <div class="box"><div class="v">${fmt(m.n_users)}</div><div class="l">${
-          m.has_users===false
-            ? esc((m.mode0_label||m.mode0_kind||"Mode 0"))
-            : "Users"
-        }</div></div>
-        <div class="box"><div class="v">${fmt(m.n_mid)}</div><div class="l">${esc(m.mid_label||"Mid")}</div></div>
-        <div class="box"><div class="v">${fmt(m.n_days)}</div><div class="l">${
-          m.has_time===false
-            ? esc(m.mid2_label || "Mode 3")
-            : esc(tlab)+"s"
-        }</div></div>
+        <div class="box"><div class="v">${fmt(m.n_users)}</div><div class="l">${esc(ax.mode0)}</div></div>
+        <div class="box"><div class="v">${fmt(m.n_mid)}</div><div class="l">${esc(ax.mode1)}</div></div>
+        <div class="box"><div class="v">${fmt(m.n_days)}</div><div class="l">${esc(ax.mode2)}</div></div>
         <div class="box"><div class="v">R=${m.rank}</div><div class="l">Rang CP</div></div>
       </div>
       <div class="subtabs" id="subtabs-${dk}">
-        <button type="button" class="subtab on" data-sub="temps">${
-          m.key==="ucdrt" ? "Cibles RT (mode 3)" :
-          m.key==="ucdng" ? "N-grammes (mode 3)" :
-          m.key==="uhturl" || m.key==="ungurl" ? "URLs (mode 3)" :
-          m.key==="uhturt" ? "Cibles RT (mode 3)" :
-          m.has_time===false ? "Mode 3 (tous rangs)" :
-          "Temps (tous rangs)"
-        }</button>
+        <button type="button" class="subtab on" data-sub="temps">${facCTab}</button>
         ${(m.components||[]).map(c => {
           const pct = compSignalPct(c);
           const pctLab = pct!=null ? `<span class="pct">${pct}%</span>` : "";
@@ -1043,29 +1068,29 @@ function modSectionHtml(m, grain){
       </div>
       <div class="subpanel" data-sub="temps">
         <div id="time-${dk}" class="plot"></div>
-        <p class="cap">Poids temporel de <b>chaque</b> composante (non tronqué).</p>
+        <p class="cap">${facCCap}</p>
       </div>
       ${(m.components||[]).map(c => `
       <div class="subpanel" data-sub="c${c.id}" hidden>
         <div class="comp-brief" id="cbrief-${dk}-c${c.id}"></div>
         <nav class="comp-nav" aria-label="Sections C${c.id}">
-          <a href="#cwho-${dk}-c${c.id}">1 · Qui / quoi</a>
-          <a href="#ctime-sec-${dk}-c${c.id}">2 · Quand</a>
-          <a href="#cbeh-sec-${dk}-c${c.id}">3 · Comportements</a>
+          <a href="#cwho-${dk}-c${c.id}">1 · A × B</a>
+          <a href="#ctime-sec-${dk}-c${c.id}">2 · Facteur C</a>
+          <a href="#cbeh-sec-${dk}-c${c.id}">3 · Suite</a>
           <a href="#csig-fold-${dk}-c${c.id}">Signature</a>
           <a href="#cnet-fold-${dk}-c${c.id}">Réseau</a>
-          <a href="#cact-fold-${dk}-c${c.id}">Acteurs &amp; pubs</a>
+          <a href="#cact-fold-${dk}-c${c.id}">${foldActorsLabel}</a>
         </nav>
         <section class="comp-sec" id="cwho-${dk}-c${c.id}">
-          <h4 class="sec-title"><span class="n">1</span> Qui / quoi — acteurs &amp; ${esc(m.mid_label||"objets")}</h4>
-          <p class="cap">Même ordre de grandeur que le 1er poids CP (w ≥ 10<sup>⌊log₁₀(w₁)⌋</sup>).</p>
+          <h4 class="sec-title"><span class="n">1</span> ${sec1Title}</h4>
+          <p class="cap">Contribution CP de chaque variable (même ordre de grandeur que w₁).</p>
           <div class="comp-graphs who-first">
             <div>
-              <h4>Acteurs</h4>
+              <h4>${esc(ax.mode0)} <span class="hint">facteur A</span></h4>
               <div id="cusers-${dk}-c${c.id}" class="plot tall"></div>
             </div>
             <div>
-              <h4>${esc(m.mid_label||"Objets")}</h4>
+              <h4>${esc(ax.mode1)} <span class="hint">facteur B</span></h4>
               <div id="cmid-${dk}-c${c.id}" class="plot tall"></div>
             </div>
             <div id="cmid2wrap-${dk}-c${c.id}" hidden>
@@ -1075,37 +1100,42 @@ function modSectionHtml(m, grain){
           </div>
         </section>
         <section class="comp-sec" id="ctime-sec-${dk}-c${c.id}">
-          <h4 class="sec-title"><span class="n">2</span> Quand — facteur temporel</h4>
+          <h4 class="sec-title"><span class="n">2</span> ${sec2Title}</h4>
           <div id="ctime-${dk}-c${c.id}" class="plot"></div>
         </section>
         <section class="comp-sec" id="cbeh-sec-${dk}-c${c.id}">
-          <h4 class="sec-title"><span class="n">3</span> Comportements agrégés</h4>
-          <p class="cap">Tops cibles RT / mentions / hashtags / URLs des acteurs filtrés.</p>
+          <h4 class="sec-title"><span class="n">3</span> ${ax.hasUsers ? "Comportements agrégés" : "Comportements"}</h4>
+          <p class="cap">${ax.hasUsers
+            ? "Tops cibles RT / mentions / hashtags / URLs des émetteurs filtrés."
+            : `Non applicable — tenseur sans mode émetteur (facteur A = ${esc(ax.mode0)}).`}</p>
           <div id="cbeh-${dk}-c${c.id}"></div>
         </section>
         <details class="comp-fold" id="csig-fold-${dk}-c${c.id}" data-deep="sig">
-          <summary>Signature spatio-temporelle <span class="hint">ouvrir si besoin</span></summary>
+          <summary>Signature A×C / B×C <span class="hint">ouvrir si besoin</span></summary>
           <div class="fold-body">
-            <p class="sig-sub">w<sub>acteur</sub>×w<sub>temps</sub> et w<sub>objet</sub>×w<sub>temps</sub>, normalisés · pic en pointillés</p>
+            <p class="sig-sub">w<sub>A</sub>×w<sub>C</sub> et w<sub>B</sub>×w<sub>C</sub> (${esc(ax.mode0)} × ${esc(ax.mode2)} · ${esc(ax.mode1)} × ${esc(ax.mode2)})</p>
             <div id="csig-${dk}-c${c.id}" class="plot sig-plot"></div>
           </div>
         </details>
         <details class="comp-fold" id="cnet-fold-${dk}-c${c.id}" data-deep="net">
-          <summary>Réseau mono-modalité <span class="hint">ouvrir si besoin</span></summary>
+          <summary>Réseau (co-occurrences facteur B) <span class="hint">ouvrir si besoin</span></summary>
           <div class="fold-body">
-            <p class="cap">Liens = objets MID partagés · AF 2D · clic nœud → X</p>
+            <p class="cap">Liens = objets du facteur B partagés · AF 2D</p>
             <div class="net-legend" id="cnetleg-${dk}-c${c.id}"></div>
             <div id="cnet-${dk}-c${c.id}" class="plot net-plot"></div>
           </div>
         </details>
         <details class="comp-fold" id="cact-fold-${dk}-c${c.id}" data-deep="actors">
-          <summary>Acteurs &amp; publications <span class="hint">ouvrir si besoin</span></summary>
+          <summary>${ax.hasUsers ? "Émetteurs &amp; publications" : esc(ax.mode0)+" retenus"} <span class="hint">ouvrir si besoin</span></summary>
           <div class="fold-body">
-            <p class="cap">Acteurs retenus (même ordre de grandeur que w₁) · exclus en <em>grisé</em> (hors analyses pubs / comportements / réseau)</p>
+            <p class="cap">${ax.hasUsers
+              ? "Émetteurs retenus (même ordre de grandeur que w₁) · exclus en <em>grisé</em> (hors analyses pubs / comportements / réseau)"
+              : "Entités du facteur A (pas d’émetteurs dans ce tenseur) · même ordre de grandeur que w₁"}</p>
             <div class="actor-metrics-wrap" id="cactors-${dk}-c${c.id}"></div>
-            <h4 style="margin:16px 0 6px;font-size:13px">Publications liées</h4>
-            <p class="cap">Uniquement les acteurs retenus · filtre RT · objets MID matchés (URL / n-gramme / hashtag…)</p>
-            <div class="pubs-panel" id="cpubs-${dk}-c${c.id}"></div>
+            ${ax.hasUsers ? `<h4 style="margin:16px 0 6px;font-size:13px">Publications liées</h4>
+            <p class="cap">Uniquement les émetteurs retenus · filtre RT · objets MID matchés</p>
+            <div class="pubs-panel" id="cpubs-${dk}-c${c.id}"></div>`
+              : `<div class="pubs-panel" id="cpubs-${dk}-c${c.id}" hidden></div>`}
           </div>
         </details>
       </div>`).join("")}
@@ -1550,15 +1580,16 @@ function frTimeLabel(s){
   return m[4] ? `${day} ${m[4]}:${m[5]}` : day;
 }
 
-function paintSpatioSignature(elId, c, midLabel, color){
+function paintSpatioSignature(elId, c, midLabel, color, ax){
   const el = document.getElementById(elId);
   if (!el) return;
+  ax = ax || { mode0:"Facteur A", mode1: midLabel||"Facteur B", mode2:"Facteur C", hasTime:true };
   let times = (c.time || []).slice();
   if (!times.length) {
-    el.innerHTML = "<p class='cap' style='padding:16px'>Pas de série temporelle.</p>";
+    el.innerHTML = `<p class='cap' style='padding:16px'>Pas de contributions pour le facteur C (${esc(ax.mode2)}).</p>`;
     return;
   }
-  // trop de bins (minute) → top poids, puis re-tri chronologique
+  // trop de bins → top poids, puis re-tri
   if (times.length > 90) {
     times = times.slice().sort((a,b)=>(b.w||0)-(a.w||0)).slice(0,90)
       .sort((a,b)=>String(a.day).localeCompare(String(b.day)));
@@ -1566,16 +1597,17 @@ function paintSpatioSignature(elId, c, midLabel, color){
   const actors = (c.users || []).slice().sort((a,b)=>(b.w||0)-(a.w||0)).slice(0,14);
   const mids = (c.mid || []).slice().sort((a,b)=>(b.w||0)-(a.w||0)).slice(0,10);
   if (!actors.length || !mids.length) {
-    el.innerHTML = "<p class='cap' style='padding:16px'>Acteurs ou objets insuffisants pour la signature.</p>";
+    el.innerHTML = `<p class='cap' style='padding:16px'>${esc(ax.mode0)} ou ${esc(ax.mode1)} insuffisants pour la signature.</p>`;
     return;
   }
   const xRaw = times.map(d => d.day);
-  const xLab = xRaw.map(frTimeLabel);
+  const xLab = ax.hasTime ? xRaw.map(frTimeLabel) : xRaw.map(s => {
+    const t = String(s||"");
+    return t.length > 28 ? t.slice(0,26)+"…" : t;
+  });
   const tw = times.map(d => Number(d.w)||0);
   const twMax = Math.max(...tw, 1e-12);
   const twN = tw.map(v => v / twMax);
-  const aw = actors.map(u => Number(u.w)||0);
-  const mw = mids.map(o => Number(o.w)||0);
   const zA = actors.map(u => tw.map(t => (Number(u.w)||0) * (Number(t)||0)));
   const zM = mids.map(o => tw.map(t => (Number(o.w)||0) * (Number(t)||0)));
   const maxA = Math.max(...zA.flat(), 1e-12);
@@ -1583,13 +1615,12 @@ function paintSpatioSignature(elId, c, midLabel, color){
   const zAn = zA.map(row => row.map(v => v / maxA));
   const zMn = zM.map(row => row.map(v => v / maxM));
   const peakIdx = tw.reduce((best,v,i)=> v > tw[best] ? i : best, 0);
-  const peakLab = xLab[peakIdx];
   const actorLabs = actors.map(u => u.label || u.id);
   const midLabs = mids.map(o => {
     const lab = o.label || o.id || "";
     return String(lab).length > 28 ? String(lab).slice(0,26)+"…" : lab;
   });
-  const midTitle = String(midLabel || "Objets").toUpperCase();
+  const midTitle = String(ax.mode1 || midLabel || "Objets").toUpperCase();
   const greenScale = [
     [0, "#f3f5f2"], [0.25, "#c5d4c0"], [0.5, "#7fa37a"],
     [0.75, "#3f6b45"], [1, "#1a3d28"]
@@ -1603,15 +1634,15 @@ function paintSpatioSignature(elId, c, midLabel, color){
   };
   const traces = [
     {
-      type:"bar", x:xLab, y:twN, name:"Temps",
+      type:"bar", x:xLab, y:twN, name:ax.mode2,
       marker:{color: color || "#2f6b4f", line:{width:0}},
-      hovertemplate:"%{x}<br>intensité %{y:.2f}<extra>Temps</extra>",
+      hovertemplate:"%{x}<br>intensité %{y:.2f}<extra>"+esc(ax.mode2)+"</extra>",
       xaxis:"x", yaxis:"y"
     },
     {
       type:"heatmap", x:xLab, y:actorLabs, z:zAn,
       colorscale: greenScale, zmin:0, zmax:1, showscale:false,
-      hovertemplate:"%{y}<br>%{x}<br>%{z:.2f}<extra>Acteur</extra>",
+      hovertemplate:"%{y}<br>%{x}<br>%{z:.2f}<extra>"+esc(ax.mode0)+"</extra>",
       xaxis:"x", yaxis:"y2"
     },
     {
@@ -1619,20 +1650,21 @@ function paintSpatioSignature(elId, c, midLabel, color){
       colorscale: greenScale, zmin:0, zmax:1,
       colorbar:{title:{text:"Faible → Fort", side:"right"}, len:0.28, y:0.14, thickness:12,
         tickvals:[0,1], ticktext:["Faible","Fort"]},
-      hovertemplate:"%{y}<br>%{x}<br>%{z:.2f}<extra>Objet</extra>",
+      hovertemplate:"%{y}<br>%{x}<br>%{z:.2f}<extra>"+esc(ax.mode1)+"</extra>",
       xaxis:"x", yaxis:"y3"
     }
   ];
   const nA = actorLabs.length, nM = midLabs.length;
+  const peakLab = xLab[peakIdx];
   const layout = {
     margin:{t:28, r:70, b:48, l:110},
     paper_bgcolor:"#fbfcfd", plot_bgcolor:"#fbfcfd",
     showlegend:false,
     shapes:[peakShape],
     annotations:[
-      {text:"TEMPS", xref:"paper", yref:"paper", x:0.01, y:0.98, showarrow:false,
+      {text:String(ax.mode2||"C").toUpperCase(), xref:"paper", yref:"paper", x:0.01, y:0.98, showarrow:false,
         font:{size:10, color:"#5a6570"}, xanchor:"left"},
-      {text:"ACTEURS", xref:"paper", yref:"paper", x:0.01, y:0.68, showarrow:false,
+      {text:String(ax.mode0||"A").toUpperCase(), xref:"paper", yref:"paper", x:0.01, y:0.68, showarrow:false,
         font:{size:10, color:"#5a6570"}, xanchor:"left"},
       {text:esc(midTitle), xref:"paper", yref:"paper", x:0.01, y:0.30, showarrow:false,
         font:{size:10, color:"#5a6570"}, xanchor:"left"},
@@ -1960,10 +1992,11 @@ function paintMod(grain, key){
     if (elCsim) elCsim.innerHTML = "";
   }
 
+  const axG = axisMeta(m);
   Plotly.newPlot("gini-"+dk, [
-    { type:"bar", name:"Gini users", x:(m.components||[]).map(c=>"C"+c.id),
+    { type:"bar", name:"Gini "+axG.mode0, x:(m.components||[]).map(c=>"C"+c.id),
       y:(m.components||[]).map(c=>c.metrics?.gini_users??0), marker:{color:COLORS[0]} },
-    { type:"bar", name:"Gini mid", x:(m.components||[]).map(c=>"C"+c.id),
+    { type:"bar", name:"Gini "+axG.mode1, x:(m.components||[]).map(c=>"C"+c.id),
       y:(m.components||[]).map(c=>c.metrics?.gini_mid??0), marker:{color:COLORS[1]} },
   ], {
     barmode:"group", margin:{t:10,r:10,b:30,l:40}, paper_bgcolor:"#fff",
@@ -2099,7 +2132,7 @@ function paintCompDeep(dk, c, col, m, kind){
   }
   painted.add(flag);
   if (kind === "sig") {
-    paintSpatioSignature(`csig-${dk}-c${c.id}`, c, m.mid_label, col);
+    paintSpatioSignature(`csig-${dk}-c${c.id}`, c, m.mid_label, col, axisMeta(m));
   } else if (kind === "net") {
     const net = c.network || {};
     const leg = document.getElementById(`cnetleg-${dk}-c${c.id}`);
