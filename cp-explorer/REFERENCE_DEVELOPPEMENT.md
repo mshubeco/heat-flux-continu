@@ -81,11 +81,21 @@ Seul le MID change. Couplées = deux cubes avec **même facteur USER**.
 | `coupled_umed_ucort` | umed_orig ∥ ucort | média hors RT ∥ co-RT (**défaut**) |
 | `coupled_uut_uurlt` | uurlt ∥ uut | RT-cible + liens (`--with-coupled`) |
 | `coupled_uut_ubigram` | ubigram ∥ uut | RT-cible + n-grammes (`--with-coupled`) |
+| `uhturl` | user × hashtag × URL | **sans temps** — co-occurrence ht↔URL |
+| `ungurl` | user × n-gramme × URL | **sans temps** — n-gramme↔URL |
+| `uhturt` | user × hashtag × cible RT | **sans temps** — ht des RT × cibles |
+| `hturlt` | hashtag × URL × temps | **sans users** — objets croisés |
+| `ngurlt` | n-gramme × URL × temps | **sans users** |
+| `nghtt` | n-gramme × hashtag × temps | **sans users** |
 
 Injecter A–G manquants dans un run existant (sans recalcul CP simples) :
 
 ```bash
 py -3.13 build_explorer.py --out run_p1_day_simple --add-hierarchy-coupled
+
+# Axes alt. sans temps / sans users (inject dans un run existant)
+py -3.13 build_explorer.py --out run_p1_day_simple --add-alt-axes
+py -3.13 build_explorer.py --out run_p1_hour_simple --add-alt-axes
 ```
 
 Bios : CSV intersection + cohort239 + `cache/user_bios.json` ; option `--scrape-bios`.
@@ -195,6 +205,7 @@ Couplage : seulement avec `--with-coupled`.
 
 ## Historique
 
+- 2026-12-02 — Axes alt. CP simples : sans temps (`uhturl`, `ungurl`, `uhturt`) et sans users (`hturlt`, `ngurlt`, `nghtt`) — famille UI « Sans user / temps », `--add-alt-axes`.
 - 2026-12-02 — Acteurs & pubs : `users_excluded` (grisés, hors analyses) + panneau publications (filtre RT / objets MID) via `--attach-pubs` / `attach_publications.py`.
 - 2026-12-02 — `--remulot` recalcule un run existant depuis `tensor_*.csv` via MuLOT ; section **?** du rapport détaille CP/CoupledALS (CoupledDimension 0→0, λ, wrap `mulot_backend.py`).
 - 2026-12-02 — Backend **MuLOT** (wrap Scala `ALS` / `CoupledALS`, jar AnnabelleGillet/MuLOT) par défaut (`--backend mulot|python`) ; λ Kruskal → `% du signal` par composante ; topbar rapport compacte (toggle Jour/Heure + une seule rangée familles/tenseurs).

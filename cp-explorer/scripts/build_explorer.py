@@ -281,7 +281,74 @@ MODALITY_META = {
         "mid2_label": "Types média hors RT (tenseur 2)",
         "coupled": True,
     },
+    # --- Axes alternatifs : sans temps (USER × OBJ × OBJ) ---
+    "uhturl": {
+        "label": "Sans temps · user × hashtag × URL",
+        "blurb": "Co-occurrence hashtag↔URL par émetteur (agrégé hors bin d’activité).",
+        "mid_label": "Hashtags",
+        "coupled": False,
+        "has_users": True,
+        "has_time": False,
+        "mode0_kind": "user",
+    },
+    "ungurl": {
+        "label": "Sans temps · user × n-gramme × URL",
+        "blurb": "Co-occurrence n-gramme↔URL par émetteur (agrégé hors bin d’activité).",
+        "mid_label": "N-grammes",
+        "coupled": False,
+        "has_users": True,
+        "has_time": False,
+        "mode0_kind": "user",
+    },
+    "uhturt": {
+        "label": "Sans temps · user × hashtag × cible RT",
+        "blurb": "Hashtags des RT croisés aux cibles (agrégé hors bin d’activité).",
+        "mid_label": "Hashtags",
+        "coupled": False,
+        "has_users": True,
+        "has_time": False,
+        "mode0_kind": "user",
+    },
+    # --- Axes alternatifs : sans users (OBJ × OBJ × TEMPS) ---
+    "hturlt": {
+        "label": "Sans users · hashtag × URL × temps",
+        "blurb": "Circulation objet×objet dans le temps (pas de mode émetteur).",
+        "mid_label": "URLs",
+        "coupled": False,
+        "has_users": False,
+        "has_time": True,
+        "mode0_kind": "hashtag",
+    },
+    "ngurlt": {
+        "label": "Sans users · n-gramme × URL × temps",
+        "blurb": "N-grammes candidats × URLs × temps (diffusion lexicale↔ressource).",
+        "mid_label": "URLs",
+        "coupled": False,
+        "has_users": False,
+        "has_time": True,
+        "mode0_kind": "ngram",
+    },
+    "nghtt": {
+        "label": "Sans users · n-gramme × hashtag × temps",
+        "blurb": "N-grammes candidats × hashtags × temps (cadres lexicaux couplés).",
+        "mid_label": "Hashtags",
+        "coupled": False,
+        "has_users": False,
+        "has_time": True,
+        "mode0_kind": "ngram",
+    },
 }
+
+# Specs CP pour axes alt. : (clé, colonnes encode, has_users, has_time, mode0_kind)
+ALT_AXIS_SPECS: list[tuple[str, tuple[str, str, str], bool, bool, str]] = [
+    ("uhturl", ("user_id", "hashtag", "url"), True, False, "user"),
+    ("ungurl", ("user_id", "ngram", "url"), True, False, "user"),
+    ("uhturt", ("user_id", "hashtag", "retweeted_user_id"), True, False, "user"),
+    ("hturlt", ("hashtag", "url", "tbin"), False, True, "hashtag"),
+    ("ngurlt", ("ngram", "url", "tbin"), False, True, "ngram"),
+    ("nghtt", ("ngram", "hashtag", "tbin"), False, True, "ngram"),
+]
+ALT_AXIS_KEYS = {k for k, *_ in ALT_AXIS_SPECS}
 
 _URL_RE = re.compile(r"https?://\S+|www\.\S+", re.I)
 _MENTION_RE = re.compile(r"@\w+")
@@ -524,6 +591,36 @@ def modality_meta_for(time_bin: str) -> dict:
             f"Hashtags ∥ types média hors RT (Frame × type de tweet). Bin {t}.",
             "Hashtags (tenseur 1)",
         ),
+        "uhturl": (
+            "Sans temps · user × hashtag × URL",
+            "Co-occurrence hashtag↔URL par émetteur — pas de bin d’activité.",
+            "Hashtags",
+        ),
+        "ungurl": (
+            "Sans temps · user × n-gramme × URL",
+            "Co-occurrence n-gramme↔URL par émetteur — pas de bin d’activité.",
+            "N-grammes",
+        ),
+        "uhturt": (
+            "Sans temps · user × hashtag × cible RT",
+            "Hashtags des RT × cibles — pas de bin d’activité.",
+            "Hashtags",
+        ),
+        "hturlt": (
+            f"Sans users · hashtag × URL × {t}",
+            f"Objets croisés dans le temps (pas de mode émetteur). Bin {t}.",
+            "URLs",
+        ),
+        "ngurlt": (
+            f"Sans users · n-gramme × URL × {t}",
+            f"N-grammes × URLs × temps (pas de mode émetteur). Bin {t}.",
+            "URLs",
+        ),
+        "nghtt": (
+            f"Sans users · n-gramme × hashtag × {t}",
+            f"N-grammes × hashtags × temps (pas de mode émetteur). Bin {t}.",
+            "Hashtags",
+        ),
     }
     modes = {
         "uut": f"émetteur × cible RT × {t}",
@@ -560,6 +657,12 @@ def modality_meta_for(time_bin: str) -> dict:
         "coupled_ucd_ubio": f"(émetteur × jour création × {t})  ∥  (émetteur × n-gramme bio × {t})",
         "coupled_uurlt_ucort": f"(émetteur × URL × {t})  ∥  (émetteur × publication cible co-RT × {t})",
         "coupled_uht_umed_orig": f"(émetteur × hashtag × {t})  ∥  (émetteur × type média (hors RT) × {t})",
+        "uhturl": "émetteur × hashtag × URL",
+        "ungurl": "émetteur × n-gramme × URL",
+        "uhturt": "émetteur × hashtag × cible RT",
+        "hturlt": f"hashtag × URL × {t}",
+        "ngurlt": f"n-gramme × URL × {t}",
+        "nghtt": f"n-gramme × hashtag × {t}",
     }
     mid2 = {
         "coupled_cort_ubigram_orig": "Publication cible co-RT (tenseur 2)",
@@ -578,6 +681,7 @@ def modality_meta_for(time_bin: str) -> dict:
         "coupled_uut_ubigram": "Cibles RT (tenseur 2)",
     }
     out = {}
+    alt_meta = {k: (hu, ht, mk) for k, _cols, hu, ht, mk in ALT_AXIS_SPECS}
     for k, (lab, blurb, mid) in base.items():
         out[k] = {
             "label": lab,
@@ -585,9 +689,30 @@ def modality_meta_for(time_bin: str) -> dict:
             "mid_label": mid,
             "modes": modes.get(k, lab),
             "coupled": k.startswith("coupled"),
+            "has_users": True,
+            "has_time": True,
+            "mode0_kind": "user",
         }
         if k.startswith("coupled"):
             out[k]["mid2_label"] = mid2.get(k, "MID₂ (tenseur 2)")
+        if k in {"ucdrt", "ucdng"}:
+            out[k]["has_time"] = False
+        if k in alt_meta:
+            hu, ht, mk = alt_meta[k]
+            out[k]["has_users"] = hu
+            out[k]["has_time"] = ht
+            out[k]["mode0_kind"] = mk
+            if k == "uhturt":
+                out[k]["mid2_label"] = "Cibles RT (mode 3)"
+            elif k in {"uhturl", "ungurl"}:
+                out[k]["mid2_label"] = "URLs (mode 3)"
+            elif not hu:
+                # mode0 = objet ; mid_label = mode1 ; mode2 = temps
+                out[k]["mode0_label"] = {
+                    "hashtag": "Hashtags",
+                    "ngram": "N-grammes",
+                    "url": "URLs",
+                }.get(mk, "Entités")
     return out
 
 
@@ -1130,6 +1255,35 @@ def _filter_ngram_dict(
     return pd.DataFrame(rows, columns=["user_id", mid_name, "tbin", "val"])
 
 
+def _filter_triple_caps(
+    raw: dict[tuple[str, str, str], float],
+    cols: tuple[str, str, str],
+    *,
+    min_count: float,
+    max_a: int,
+    max_b: int,
+    min_support: float = 2.0,
+) -> pd.DataFrame:
+    """Filtre un tenseur 3 modes quelconques (caps sur modes 1 et 2)."""
+    tot_a: Counter[str] = Counter()
+    tot_b: Counter[str] = Counter()
+    for (a, b, _c), v in raw.items():
+        tot_a[a] += v
+        tot_b[b] += v
+    keep_a = {x for x, s in tot_a.items() if s >= min_support}
+    keep_b = {x for x, s in tot_b.items() if s >= min_support}
+    if max_a > 0:
+        keep_a = set(sorted(keep_a, key=lambda x: tot_a[x], reverse=True)[:max_a])
+    if max_b > 0:
+        keep_b = set(sorted(keep_b, key=lambda x: tot_b[x], reverse=True)[:max_b])
+    rows = [
+        (a, b, c, v)
+        for (a, b, c), v in raw.items()
+        if a in keep_a and b in keep_b and v >= min_count
+    ]
+    return pd.DataFrame(rows, columns=[cols[0], cols[1], cols[2], "val"])
+
+
 def build_all_tensors(
     csv_path: Path,
     pool: pd.DataFrame,
@@ -1213,12 +1367,19 @@ def build_all_tensors(
     uname: dict[tuple[str, str, str], float] = defaultdict(float)
     umed_orig: dict[tuple[str, str, str], float] = defaultdict(float)
     umedurl_orig: dict[tuple[str, str, str], float] = defaultdict(float)
+    # Axes alt. : sans temps (u×o×o) / sans users (o×o×t)
+    uhturl: dict[tuple[str, str, str], float] = defaultdict(float)
+    ungurl: dict[tuple[str, str, str], float] = defaultdict(float)
+    uhturt: dict[tuple[str, str, str], float] = defaultdict(float)
+    hturlt: dict[tuple[str, str, str], float] = defaultdict(float)
+    ngurlt: dict[tuple[str, str, str], float] = defaultdict(float)
+    nghtt: dict[tuple[str, str, str], float] = defaultdict(float)
     lang_counts: Counter[str] = Counter()
     n_ngram_docs = 0
     n_ngram_orig = 0
     n_media_orig = 0
-    # docs lexicaux : (user, tbin, toks, is_orig) — sélection n-grammes après stats PMI
-    ngram_docs: list[tuple[str, str, list[str], bool]] = []
+    # docs lexicaux : (user, tbin, toks, is_orig, tags, urls) — sélection n-grammes après PMI
+    ngram_docs: list[tuple[str, str, list[str], bool, list[str], list[str]]] = []
 
     log("Pass 2 — agrégation tenseurs…")
     for chunk_idx, chunk in enumerate(
@@ -1283,6 +1444,21 @@ def build_all_tensors(
                 if is_orig:
                     uht_orig[(u, tag, tbin)] += 1.0
 
+        # Co-occurrences hashtag × URL (sans temps / sans users)
+        for uid, raw_ht, raw_url, tbin in zip(
+            in_pool["user_id"], in_pool["hashtag"], in_pool["tweet_url_url"], tbins
+        ):
+            u = _id_str(uid)
+            if not u:
+                continue
+            tags = parse_hashtags(raw_ht)
+            norm = normalize_url(str(raw_url) if pd.notna(raw_url) else "")
+            if not tags or not norm:
+                continue
+            for tag in tags:
+                uhturl[(u, tag, norm)] += 1.0
+                hturlt[(tag, norm, tbin)] += 1.0
+
         # médias hors RT (production propre avec pièce jointe)
         for uid, typ, mtype, murl, tbin in zip(
             in_pool["user_id"], tt, in_pool["media_type"], in_pool["media_url"], tbins
@@ -1305,8 +1481,14 @@ def build_all_tensors(
                 umedurl_orig[(u, url, tbin)] += 1.0
 
         if with_ngrams:
-            for uid, text, lang, tbin, typ in zip(
-                in_pool["user_id"], in_pool["text"], in_pool["language"], tbins, tt
+            for uid, text, lang, tbin, typ, raw_ht, raw_url in zip(
+                in_pool["user_id"],
+                in_pool["text"],
+                in_pool["language"],
+                tbins,
+                tt,
+                in_pool["hashtag"],
+                in_pool["tweet_url_url"],
             ):
                 u = _id_str(uid)
                 if not u or not pd.notna(text):
@@ -1320,7 +1502,10 @@ def build_all_tensors(
                 n_ngram_docs += 1
                 if is_orig:
                     n_ngram_orig += 1
-                ngram_docs.append((u, tbin, toks, is_orig))
+                tags = parse_hashtags(raw_ht)
+                norm = normalize_url(str(raw_url) if pd.notna(raw_url) else "")
+                urls = [norm] if norm else []
+                ngram_docs.append((u, tbin, toks, is_orig, tags, urls))
                 # trigrammes : fenêtre glissante fixe (contraste vs n-grammes candidats)
                 for tg in make_ngrams(toks, 3):
                     utrigram[(u, tg, tbin)] += 1.0
@@ -1329,10 +1514,11 @@ def build_all_tensors(
                         utrigram_orig[(u, tg, tbin)] += 1.0
 
         rt = in_pool[tt == "retweet"]
-        for uid, rtid, tbin in zip(
+        for uid, rtid, tbin, raw_ht in zip(
             rt["user_id"],
             rt["retweeted_tweet_id"],
             rt["created_at"].map(lambda ts: time_bin_label(ts, time_bin)),
+            rt["hashtag"],
         ):
             u = _id_str(uid)
             rid = _id_str(rtid)
@@ -1342,6 +1528,8 @@ def build_all_tensors(
                 cbin = creation_bins.get(u, "unknown")
                 if cbin != "unknown":
                     ucdrt[(u, cbin, target)] += 1.0
+                for tag in parse_hashtags(raw_ht):
+                    uhturt[(u, tag, target)] += 1.0
             # co-RT : MID = publication cible co-RT (plusieurs users → même tweet)
             if u and rid:
                 ucort[(u, rid, tbin)] += 1.0
@@ -1355,10 +1543,10 @@ def build_all_tensors(
             f"langues={dict(lang_counts.most_common(8))}"
         )
         log("  sélection n-grammes candidats (n=2..4, PMI≥0.8, df≥2, longest-match)…")
-        tweet_stats = build_collocation_stats([toks for _, _, toks, _ in ngram_docs], n_max=4)
+        tweet_stats = build_collocation_stats([toks for _, _, toks, _, _, _ in ngram_docs], n_max=4)
         n_by_len: Counter[int] = Counter()
         n_by_len_orig: Counter[int] = Counter()
-        for u, tbin, toks, is_orig in ngram_docs:
+        for u, tbin, toks, is_orig, tags, urls in ngram_docs:
             sel = select_candidate_ngrams(toks, tweet_stats, n_max=4, min_pmi=0.8, min_df=2)
             cbin = creation_bins.get(u, "unknown")
             for g in sel:
@@ -1369,6 +1557,11 @@ def build_all_tensors(
                 if is_orig:
                     ubigram_orig[(u, g, tbin)] += 1.0
                     n_by_len_orig[g.count("_") + 1] += 1
+                for url in urls:
+                    ungurl[(u, g, url)] += 1.0
+                    ngurlt[(g, url, tbin)] += 1.0
+                for tag in tags:
+                    nghtt[(g, tag, tbin)] += 1.0
         log(f"  ubigram n-len={dict(n_by_len)} · ubigram_orig n-len={dict(n_by_len_orig)}")
         ngram_docs.clear()
 
@@ -1412,7 +1605,34 @@ def build_all_tensors(
         ),
         "umed_orig": to_df(umed_orig, ("user_id", "media_type", tcol), 0),
         "umedurl_orig": to_df(umedurl_orig, ("user_id", "media_url", tcol), max_urls),
+        # Axes alt. sans temps / sans users
+        "uhturl": _filter_triple_caps(
+            uhturl, ("user_id", "hashtag", "url"),
+            min_count=min_count, max_a=0, max_b=max_hashtags, min_support=2.0,
+        ),
+        "uhturt": _filter_triple_caps(
+            uhturt, ("user_id", "hashtag", "retweeted_user_id"),
+            min_count=min_count, max_a=0, max_b=max_hashtags, min_support=2.0,
+        ),
+        "hturlt": _filter_triple_caps(
+            hturlt, ("hashtag", "url", tcol),
+            min_count=min_count, max_a=max_hashtags, max_b=max_urls, min_support=2.0,
+        ),
     }
+    # Caps mode2 URL / cible RT après filtre mode1
+    if not tensors["uhturl"].empty:
+        top_u = (
+            tensors["uhturl"].groupby("url")["val"].sum().sort_values(ascending=False).head(max_urls).index
+        )
+        tensors["uhturl"] = tensors["uhturl"][tensors["uhturl"]["url"].isin(top_u)].reset_index(drop=True)
+    if not tensors["uhturt"].empty:
+        top_t = (
+            tensors["uhturt"]
+            .groupby("retweeted_user_id")["val"].sum().sort_values(ascending=False).head(max_targets).index
+        )
+        tensors["uhturt"] = tensors["uhturt"][
+            tensors["uhturt"]["retweeted_user_id"].isin(top_t)
+        ].reset_index(drop=True)
     log(f"  docs média hors RT={n_media_orig:,}")
     if bio_motifs:
         tensors["ubio"] = _filter_ngram_dict(
@@ -1450,6 +1670,23 @@ def build_all_tensors(
             min_users=min_users_ngram,
             object_name="ngram",
         )
+        tensors["ungurl"] = _filter_triple_caps(
+            ungurl, ("user_id", "ngram", "url"),
+            min_count=min_count, max_a=0, max_b=max_bigrams, min_support=float(min_users_ngram),
+        )
+        if not tensors["ungurl"].empty:
+            top_u = (
+                tensors["ungurl"].groupby("url")["val"].sum().sort_values(ascending=False).head(max_urls).index
+            )
+            tensors["ungurl"] = tensors["ungurl"][tensors["ungurl"]["url"].isin(top_u)].reset_index(drop=True)
+        tensors["ngurlt"] = _filter_triple_caps(
+            ngurlt, ("ngram", "url", tcol),
+            min_count=min_count, max_a=max_bigrams, max_b=max_urls, min_support=float(min_users_ngram),
+        )
+        tensors["nghtt"] = _filter_triple_caps(
+            nghtt, ("ngram", "hashtag", tcol),
+            min_count=min_count, max_a=max_bigrams, max_b=max_hashtags, min_support=float(min_users_ngram),
+        )
         for k, mid in (
             ("ubigram", "ngram"),
             ("utrigram", "trigram"),
@@ -1464,12 +1701,19 @@ def build_all_tensors(
             ("ucdng", "creation_bin"),
             ("umed_orig", "media_type"),
             ("umedurl_orig", "media_url"),
+            ("uhturl", "hashtag"),
+            ("ungurl", "ngram"),
+            ("uhturt", "hashtag"),
+            ("hturlt", "url"),
+            ("ngurlt", "url"),
+            ("nghtt", "hashtag"),
         ):
             df = tensors.get(k)
             if df is None or df.empty:
                 continue
+            m0 = "user_id" if "user_id" in df.columns else df.columns[0]
             log(
-                f"  {k}: nnz={len(df):,} users={df['user_id'].nunique():,} "
+                f"  {k}: nnz={len(df):,} mode0={df[m0].nunique():,} "
                 f"mid={df[mid].nunique():,}"
             )
     else:
@@ -2126,6 +2370,48 @@ def network_mode_for(key: str) -> dict:
             "edge_fr": "n-grammes partagés",
             "directed": False,
         }
+    if k == "uhturl":
+        return {
+            "kind": "co_mid",
+            "label": "Co-URLs (mode 3 Ck)",
+            "edge_fr": "URLs partagées",
+            "directed": False,
+        }
+    if k == "ungurl":
+        return {
+            "kind": "co_mid",
+            "label": "Co-URLs via n-grammes (mode 3 Ck)",
+            "edge_fr": "URLs partagées",
+            "directed": False,
+        }
+    if k == "uhturt":
+        return {
+            "kind": "co_mid",
+            "label": "Co-cibles RT (mode 3 Ck)",
+            "edge_fr": "cibles RT partagées",
+            "directed": False,
+        }
+    if k == "hturlt":
+        return {
+            "kind": "co_mid",
+            "label": "Co-URLs (hashtags Ck)",
+            "edge_fr": "URLs partagées",
+            "directed": False,
+        }
+    if k == "ngurlt":
+        return {
+            "kind": "co_mid",
+            "label": "Co-URLs (n-grammes Ck)",
+            "edge_fr": "URLs partagées",
+            "directed": False,
+        }
+    if k == "nghtt":
+        return {
+            "kind": "co_mid",
+            "label": "Co-hashtags (n-grammes Ck)",
+            "edge_fr": "hashtags partagés",
+            "directed": False,
+        }
     if k == "ucd" or k.startswith("coupled_ucd"):
         return {
             "kind": "co_mid",
@@ -2459,6 +2745,40 @@ def enrich_actor_metrics(
     }
 
 
+def enrich_mode0_entity(eid: str, *, w: float, kind: str, sn: dict[str, str] | None = None) -> dict:
+    """Entité du mode 0 quand ce n’est pas un user (hashtag / n-gramme / url…)."""
+    sn = sn or {}
+    eid = str(eid)
+    if kind == "hashtag":
+        lab = "#" + eid.lstrip("#")
+    elif kind == "ngram":
+        lab = eid.replace("_", " ")
+    elif kind == "url":
+        lab = eid
+    elif kind == "account":
+        lab = "@" + str(sn.get(eid, eid)).lstrip("@")
+    else:
+        lab = eid
+    return {
+        "id": eid,
+        "label": lab,
+        "w": float(w),
+        "n_tweets": 0,
+        "n_rt": 0,
+        "n_orig": 0,
+        "share_rt": 0.0,
+        "account_created_at": None,
+        "account_created_day": None,
+        "bio": "",
+        "top_rt_targets": [],
+        "top_mentions": [],
+        "top_hashtags": [],
+        "top_urls": [],
+        "top_domains": [],
+        "entity_kind": kind,
+    }
+
+
 def aggregate_modality(
     *,
     key: str,
@@ -2472,6 +2792,8 @@ def aggregate_modality(
     mid2_ids: list[str] | None = None,
     D: np.ndarray | None = None,
     top_k: int = 30,
+    has_users: bool = True,
+    mode0_kind: str = "user",
 ) -> dict:
     """Agrège les composantes : tops acteurs / objets + comportements corpus."""
     A = align_sign(A)
@@ -2493,7 +2815,10 @@ def aggregate_modality(
         if w <= 1e-12:
             continue
         dom = int(np.argmax(np.abs(A[i]))) + 1
-        row = enrich_actor_metrics(uid, w=w, sn=sn, profiles=profiles)
+        if has_users and mode0_kind == "user":
+            row = enrich_actor_metrics(uid, w=w, sn=sn, profiles=profiles)
+        else:
+            row = enrich_mode0_entity(uid, w=w, kind=mode0_kind, sn=sn)
         row["w_sum"] = round(w, 4)
         row.pop("w", None)
         row["dom_comp"] = dom
@@ -2577,18 +2902,39 @@ def aggregate_modality(
         "coupled_ucd_ubio": "jours de création",
         "coupled_uurlt_ucort": "URLs",
         "coupled_uht_umed_orig": "hashtags",
+        "uhturl": "hashtags",
+        "ungurl": "n-grammes",
+        "uhturt": "hashtags",
+        "hturlt": "URLs",
+        "ngurlt": "URLs",
+        "nghtt": "hashtags",
     }
+    mode0_kind_map = {
+        "hturlt": "hashtags",
+        "ngurlt": "n-grammes",
+        "nghtt": "n-grammes",
+    }
+    as_ngram_mid = key in ngram_keys or key in {"ungurl"}
+    as_account_mid = key in {"uut", "uhturt"}
+    as_ht_mid = key in {"uht", "uht_orig", "uhturl", "nghtt", "coupled_uht_umed_orig"}
+    mid_list = mid_rows(
+        mid_ids,
+        B,
+        as_account=as_account_mid,
+        as_status=(key == "ucort"),
+        as_ngram=as_ngram_mid,
+    )
+    if as_ht_mid:
+        for row in mid_list:
+            if not str(row["label"]).startswith("#"):
+                row["label"] = "#" + str(row["label"]).lstrip("#")
     agg = {
         "top_actors": actors,
-        "top_mids": mid_rows(
-            mid_ids,
-            B,
-            as_account=(key == "uut"),
-            as_status=(key == "ucort"),
-            as_ngram=(key in ngram_keys),
-        ),
+        "top_mids": mid_list,
         "mid_kind": mid_kind_map.get(key, "objets"),
+        "mode0_kind": mode0_kind_map.get(key, "acteurs" if has_users else "entités"),
         "n_actors_shown": len(actors),
+        "has_users": has_users,
     }
     if mid2_ids is not None and D is not None:
         if key in {
@@ -2607,6 +2953,40 @@ def aggregate_modality(
             agg["top_mids2"] = mid_rows(mid2_ids, align_sign(D), as_account=True)
             agg["mid2_kind"] = "cibles RT"
     return agg
+
+
+def _label_mid_for_key(key: str, mid_id: str, sn: dict[str, str]) -> str:
+    if key in {"uut", "uhturt"} or key.endswith("_uut"):
+        return "@" + str(sn.get(mid_id, mid_id)).lstrip("@")
+    if key == "ucort" or key in {"coupled_ucort_uurlt_orig"}:
+        au = sn.get(f"author_of:{mid_id}")
+        return (
+            f"@{str(au).lstrip('@')} · …{str(mid_id)[-8:]}"
+            if au
+            else f"status …{str(mid_id)[-10:]}"
+        )
+    if key in {
+        "ubigram", "utrigram", "ubigram_orig", "utrigram_orig",
+        "coupled_uut_ubigram", "coupled_cort_ubigram_orig", "coupled_cort_utrigram_orig",
+        "coupled_ubigram_uurlt", "ubio", "coupled_ubio_ucort", "coupled_ucd_ubio",
+        "uname", "ungurl", "ngurlt", "nghtt",
+    }:
+        if key in {"nghtt"} and mid_id and not str(mid_id).startswith("#"):
+            # mid = hashtag
+            return "#" + str(mid_id).lstrip("#")
+        if key in {"ubigram", "utrigram", "ubigram_orig", "utrigram_orig",
+                   "coupled_uut_ubigram", "coupled_cort_ubigram_orig",
+                   "coupled_cort_utrigram_orig", "coupled_ubigram_uurlt",
+                   "ubio", "coupled_ubio_ucort", "coupled_ucd_ubio", "uname", "ungurl"}:
+            return str(mid_id).replace("_", " ")
+        if key == "ngurlt":
+            return str(mid_id)
+        return str(mid_id).replace("_", " ")
+    if key in {"uht", "uht_orig", "uhturl", "coupled_uht_umed_orig"}:
+        return "#" + str(mid_id).lstrip("#")
+    if key == "hturlt":
+        return str(mid_id)
+    return str(mid_id)
 
 
 def build_modality_payload(
@@ -2630,6 +3010,9 @@ def build_modality_payload(
     user_mids: dict[str, Counter] | None = None,
     top_users: int = 40,
     lambdas=None,
+    has_users: bool | None = None,
+    has_time: bool | None = None,
+    mode0_kind: str | None = None,
 ):
     A, B, C = align_sign(A), align_sign(B), align_sign(C)
     if D is not None:
@@ -2654,6 +3037,9 @@ def build_modality_payload(
             lam = lam[:rank]
     signal_pcts = signal_pct_from_lambdas(lam)
     meta = modality_meta_for(time_bin)[key]
+    has_users = meta.get("has_users", True) if has_users is None else has_users
+    has_time = meta.get("has_time", True) if has_time is None else has_time
+    mode0_kind = mode0_kind or meta.get("mode0_kind") or "user"
     components = []
     labels = []
     profs = profiles or {}
@@ -2661,6 +3047,12 @@ def build_modality_payload(
     for uid, bio in bios.items():
         if uid in profs:
             profs[uid]["bio"] = bio
+
+    def _enrich_mode0(eid: str, w: float) -> dict:
+        if has_users and mode0_kind == "user":
+            return enrich_actor_metrics(eid, w=w, sn=sn, profiles=profs, bios=bios)
+        return enrich_mode0_entity(eid, w=w, kind=mode0_kind, sn=sn)
+
     for r in range(rank):
         if A[:, r].max() < -A[:, r].min() and A[:, r].min() < 0:
             for M in (A, B, C):
@@ -2669,15 +3061,12 @@ def build_modality_payload(
                 D[:, r] *= -1
             if E is not None:
                 E[:, r] *= -1
-        # Acteurs : même ordre de grandeur que le 1er poids CP (pas un top-k arbitraire)
+        # Mode 0 : même ordre de grandeur que le 1er poids CP
         retained_raw = top_entities_same_magnitude(user_ids, A, r)
-        users = [
-            enrich_actor_metrics(u["id"], w=u["w"], sn=sn, profiles=profs, bios=bios)
-            for u in retained_raw
-        ]
+        users = [_enrich_mode0(u["id"], u["w"]) for u in retained_raw]
         if not users:
             users = [
-                enrich_actor_metrics(u["id"], w=u["w"], sn=sn, profiles=profs, bios=bios)
+                _enrich_mode0(u["id"], u["w"])
                 for u in top_entities(user_ids, A, r, min(top_users, 15))
             ]
         retained_ids = {u["id"] for u in users}
@@ -2685,47 +3074,26 @@ def build_modality_payload(
         for u in entities_below_magnitude(user_ids, A, r, max_n=25):
             if u["id"] in retained_ids:
                 continue
-            row = enrich_actor_metrics(u["id"], w=u["w"], sn=sn, profiles=profs, bios=bios)
+            row = _enrich_mode0(u["id"], u["w"])
             row["below_magnitude"] = True
             users_excluded.append(row)
-        # Analyses (comportements, réseau, pubs) = acteurs retenus uniquement
-        behavior_tops = aggregate_component_behavior_tops(users, profs, sn, k=10)
+        # Analyses (comportements, réseau, pubs) = retenus uniquement
+        if has_users:
+            behavior_tops = aggregate_component_behavior_tops(users, profs, sn, k=10)
+        else:
+            thr = magnitude_threshold(float(users[0]["w"])) if users else 0.0
+            behavior_tops = {
+                "n_actors": len(users),
+                "magnitude_threshold": thr,
+                "top_rt_targets": [],
+                "top_hashtags": [],
+                "top_urls": [],
+                "top_domains": [],
+                "top_mentions": [],
+            }
         mid = top_entities(mid_ids, B, r, 15)
         for m in mid:
-            mid_id = m["id"]
-            if key == "uut":
-                m["label"] = "@" + str(sn.get(mid_id, mid_id)).lstrip("@")
-            elif key == "ucort":
-                au = sn.get(f"author_of:{mid_id}")
-                m["label"] = (
-                    f"@{str(au).lstrip('@')} · …{str(mid_id)[-8:]}"
-                    if au
-                    else f"status …{str(mid_id)[-10:]}"
-                )
-            elif key in {
-                "ubigram",
-                "utrigram",
-                "ubigram_orig",
-                "utrigram_orig",
-                "coupled_uut_ubigram",
-                "coupled_cort_ubigram_orig",
-                "coupled_cort_utrigram_orig",
-                "coupled_ubigram_uurlt",
-                "ubio",
-                "coupled_ubio_ucort",
-                "coupled_ucd_ubio",
-                "uname",
-            }:
-                m["label"] = str(mid_id).replace("_", " ")
-            elif key in {"coupled_ucort_uurlt_orig"}:
-                au = sn.get(f"author_of:{mid_id}")
-                m["label"] = (
-                    f"@{str(au).lstrip('@')} · …{str(mid_id)[-8:]}"
-                    if au
-                    else f"status …{str(mid_id)[-10:]}"
-                )
-            else:
-                m["label"] = mid_id
+            m["label"] = _label_mid_for_key(key, str(m["id"]), sn)
         tseries = time_series(day_ids, C, r)
         if key == "ucdrt":
             for row in tseries:
@@ -2734,6 +3102,13 @@ def build_modality_payload(
         elif key == "ucdng":
             for row in tseries:
                 row["day"] = str(row["day"]).replace("_", " ")
+        elif key in {"uhturl", "ungurl"}:
+            for row in tseries:
+                row["day"] = str(row["day"])
+        elif key == "uhturt":
+            for row in tseries:
+                hid = sn.get(row["day"], row["day"])
+                row["day"] = "@" + str(hid).lstrip("@")
         mid2 = tseries2 = None
         if mid2_ids is not None and D is not None:
             mid2 = top_entities(mid2_ids, D, r, 15)
@@ -2787,6 +3162,16 @@ def build_modality_payload(
             class_key = "uht"
         elif key.startswith("coupled_umed"):
             class_key = "umed_orig"
+        elif key == "uhturl":
+            class_key = "uht"
+        elif key in {"ungurl", "ngurlt"}:
+            class_key = "ubigram"
+        elif key == "hturlt":
+            class_key = "uurlt"
+        elif key == "nghtt":
+            class_key = "uht"
+        elif key == "uhturt":
+            class_key = "uut"
         classes = Counter(classify_mid_item(str(m["id"]), class_key) for m in mid)
         gm = gini([m["w"] for m in mid])
         lab = auto_label_component(
@@ -2801,22 +3186,25 @@ def build_modality_payload(
         labels.append(lab)
         peak = max(tseries, key=lambda d: d["w"])["day"] if tseries else None
         net_mid = mid
-        if key in {"ucdrt", "ucdng"}:
-            # Réseau sur les objets du mode 3 (cibles RT / n-grammes), pas les jours de création
+        if key in {"ucdrt", "ucdng", "uhturl", "ungurl", "uhturt"}:
+            # Réseau sur les objets du mode 3 (pas le mode 2 « hashtag/création »)
             net_mid = top_entities(day_ids, C, r, 15)
             for m in net_mid:
                 mid_id = m["id"]
-                if key == "ucdrt":
+                if key in {"ucdrt", "uhturt"}:
                     m["label"] = "@" + str(sn.get(mid_id, mid_id)).lstrip("@")
+                elif key in {"uhturl", "ungurl"}:
+                    m["label"] = str(mid_id)
                 else:
                     m["label"] = str(mid_id).replace("_", " ")
-        network = build_component_network(
-            users,
-            profs,
-            sn,
-            key=key,
-            mid_items=net_mid,
-            user_mids=user_mids,
+        network = (
+            build_component_network(
+                users, profs, sn, key=key, mid_items=net_mid, user_mids=user_mids,
+            )
+            if has_users
+            else build_component_network(
+                users, {}, sn, key=key, mid_items=net_mid, user_mids=user_mids,
+            )
         )
         components.append(
             {
@@ -2828,7 +3216,7 @@ def build_modality_payload(
                     "peak": peak,
                     "gini_users": round(gini([u["w"] for u in users]), 3),
                     "gini_mid": round(gm, 3),
-                    "lag_days": time_lag_value(tseries, tseries2, time_bin),
+                    "lag_days": time_lag_value(tseries, tseries2, time_bin) if has_time else None,
                     "lag_unit": {"day": "j", "hour": "h", "minute": "min"}.get(time_bin, "t"),
                     "classes": dict(classes),
                     "n_actors_same_magnitude": behavior_tops["n_actors"],
@@ -2851,8 +3239,15 @@ def build_modality_payload(
     mass = np.abs(A).sum(axis=1)
     top_n = min(80, len(user_ids))
     idx = np.argsort(-mass)[:top_n]
+
+    def _heat_lab(i: int) -> str:
+        eid = user_ids[i]
+        if has_users and mode0_kind == "user":
+            return "@" + str(sn.get(eid, eid)).lstrip("@")
+        return enrich_mode0_entity(eid, w=0.0, kind=mode0_kind, sn=sn)["label"]
+
     heat = {
-        "user_labels": ["@" + str(sn.get(user_ids[i], user_ids[i])).lstrip("@") for i in idx],
+        "user_labels": [_heat_lab(i) for i in idx],
         "z": [[round(float(abs(A[i, r])), 4) for r in range(rank)] for i in idx],
     }
     stats = {
@@ -2875,6 +3270,8 @@ def build_modality_payload(
         components=components,
         mid2_ids=mid2_ids,
         D=D,
+        has_users=has_users,
+        mode0_kind=mode0_kind,
     )
     return {
         "key": key,
@@ -2882,8 +3279,12 @@ def build_modality_payload(
         "blurb": meta["blurb"],
         "mid_label": meta["mid_label"],
         "mid2_label": meta.get("mid2_label"),
+        "mode0_label": meta.get("mode0_label"),
         "modes": meta.get("modes") or meta["label"],
         "coupled": meta["coupled"],
+        "has_users": has_users,
+        "has_time": has_time,
+        "mode0_kind": mode0_kind,
         "rank": rank,
         "n_users": len(user_ids),
         "n_mid": len(mid_ids),
@@ -3429,18 +3830,19 @@ def run(args: argparse.Namespace) -> None:
         if df.empty:
             log(f"  tensor {name}: VIDE")
             continue
-        mode_cols = [c for c in df.columns if c not in {"user_id", "val"}]
-        mid = mode_cols[0] if mode_cols else "?"
+        mode_cols = [c for c in df.columns if c not in {"val"}]
+        m0 = mode_cols[0] if mode_cols else "?"
+        mid = mode_cols[1] if len(mode_cols) > 1 else "?"
         df.to_csv(out / f"tensor_{name}.csv", index=False)
         if "tbin" in df.columns:
             third = f"{t_fr}s={df['tbin'].nunique():,}"
-        elif len(mode_cols) >= 2:
-            third = f"{mode_cols[1]}={df[mode_cols[1]].nunique():,}"
+        elif len(mode_cols) >= 3:
+            third = f"{mode_cols[2]}={df[mode_cols[2]].nunique():,}"
         else:
             third = "—"
         log(
-            f"  tensor {name}: {len(df):,} nnz · users={df['user_id'].nunique():,} · "
-            f"mid={df[mid].nunique():,} · {third}"
+            f"  tensor {name}: {len(df):,} nnz · {m0}={df[m0].nunique():,} · "
+            f"{mid}={df[mid].nunique():,} · {third}"
         )
 
     rank = max(5, int(args.rank))
@@ -3471,27 +3873,39 @@ def run(args: argparse.Namespace) -> None:
         ("umed_orig", ("user_id", "media_type", "tbin")),
         ("umedurl_orig", ("user_id", "media_url", "tbin")),
     ]
+    # Axes alt. (sans temps / sans users)
+    specs.extend((k, cols) for k, cols, *_ in ALT_AXIS_SPECS)
     backend = getattr(args, "backend", "mulot")
     if backend == "mulot" and not mulot_available():
         log("MuLOT indisponible (java/scala-cli) → fallback Python sparse CP")
         backend = "python"
     mulot_lib = out / "lib"
+    alt_info = {k: (hu, ht, mk) for k, _c, hu, ht, mk in ALT_AXIS_SPECS}
     for key, cols in specs:
         df = tensors.get(key)
-        if df is None or df.empty or df["user_id"].nunique() < 20:
+        if df is None or df.empty or df[cols[0]].nunique() < 20:
             log(f"  skip {key}: trop vide")
             continue
         log(f"CP-ALS[{backend}] {key} R={rank} · bin={time_bin}")
         enc = encode_triples(df, cols)
         encoded[key] = enc
         ii, jj, kk, vv, a_ids, b_ids, c_ids = enc
+        dim_names = (
+            ("hashtag", "url", "tbin") if key == "hturlt"
+            else ("ngram", "url", "tbin") if key == "ngurlt"
+            else ("ngram", "hashtag", "tbin") if key == "nghtt"
+            else ("user", "hashtag", "url") if key == "uhturl"
+            else ("user", "ngram", "url") if key == "ungurl"
+            else ("user", "hashtag", "rt_target") if key == "uhturt"
+            else ("user", "mid", "tbin")
+        )
         if backend == "mulot":
             A, B, C, lam = run_mulot_cp_als(
                 ii, jj, kk, vv, a_ids, b_ids, c_ids,
                 rank=rank,
                 n_iter=n_iter,
                 work_dir=out / "_mulot" / key,
-                dim_names=("user", "mid", "tbin"),
+                dim_names=dim_names,
                 prefix=key,
                 lib_dir=mulot_lib,
             )
@@ -3509,11 +3923,12 @@ def run(args: argparse.Namespace) -> None:
         pd.DataFrame(
             [{"rank": r, "lambda": float(lam[r])} for r in range(rank)]
         ).to_csv(fac_dir / "lambdas.csv", index=False)
-        # Réseau : co-objets du mode 3 (cibles RT / n-grammes), pas les jours de création
-        if key in {"ucdrt", "ucdng"}:
+        # Réseau : co-objets — mode 3 pour tenseurs sans temps (création / ht×url / ht×RT)
+        if key in {"ucdrt", "ucdng", "uhturl", "ungurl", "uhturt"}:
             umids = user_mid_index(df, cols[0], cols[2])
         else:
             umids = user_mid_index(df, cols[0], cols[1])
+        hu, ht, mk = alt_info.get(key, (True, True, "user"))
         modalities.append(
             build_modality_payload(
                 key=key,
@@ -3530,6 +3945,9 @@ def run(args: argparse.Namespace) -> None:
                 bios=bios,
                 user_mids=umids,
                 lambdas=lam,
+                has_users=hu,
+                has_time=ht,
+                mode0_kind=mk,
             )
         )
 
@@ -3907,6 +4325,12 @@ _TENSOR_COLS = {
     "uname": ("user_id", "name_token", "tbin"),
     "umed_orig": ("user_id", "media_type", "tbin"),
     "umedurl_orig": ("user_id", "media_url", "tbin"),
+    "uhturl": ("user_id", "hashtag", "url"),
+    "ungurl": ("user_id", "ngram", "url"),
+    "uhturt": ("user_id", "hashtag", "retweeted_user_id"),
+    "hturlt": ("hashtag", "url", "tbin"),
+    "ngurlt": ("ngram", "url", "tbin"),
+    "nghtt": ("ngram", "hashtag", "tbin"),
 }
 
 # Couplés A–G (+ manquants) à injecter dans un run existant
@@ -4121,6 +4545,188 @@ def add_hierarchy_coupled(
     log(f"Hierarchy coupled OK → +{len(new_mods)} modalités dans {out_dir}")
 
 
+def add_alt_axes(
+    out_dir: Path,
+    *,
+    csv_path: Path | None = None,
+    phase: str = "P1",
+    rank: int | None = None,
+    n_iter: int | None = None,
+    backend: str = "mulot",
+    only_missing: bool = True,
+) -> None:
+    """Construit + CP les tenseurs sans temps / sans users ; merge dans un run existant."""
+    out_dir = Path(out_dir)
+    payload_path = out_dir / "payload.json"
+    pool_path = out_dir / "user_pool.csv"
+    cfg_path = out_dir / "pipeline_config.json"
+    if not payload_path.is_file() or not pool_path.is_file():
+        raise SystemExit(f"Run incomplet dans {out_dir}")
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.is_file() else {}
+    csv_path = Path(csv_path or cfg.get("csv") or DEFAULT_CSV)
+    phase = str(cfg.get("phase") or phase)
+    t0, t1, window_label = PHASES[phase]
+    time_bin = str(cfg.get("time_bin") or "day")
+    rank = int(rank if rank is not None else cfg.get("rank") or 5)
+    n_iter = int(n_iter if n_iter is not None else cfg.get("iters") or 35)
+    if backend == "mulot" and not mulot_available():
+        log("MuLOT indisponible → fallback Python")
+        backend = "python"
+
+    data = json.loads(payload_path.read_text(encoding="utf-8"))
+    existing = {m["key"] for m in (data.get("modalities") or [])}
+    wanted = [
+        (k, cols, hu, ht, mk)
+        for k, cols, hu, ht, mk in ALT_AXIS_SPECS
+        if (not only_missing) or k not in existing
+    ]
+    if not wanted:
+        log("Aucun axe alt. manquant — rien à faire.")
+        return
+
+    pool = pd.read_csv(pool_path, dtype={"user_id": str})
+    bios = load_bios_for_pool(pool, bio_csv=DEFAULT_BIO_CSV, scrape=False)
+    log(f"Alt-axes — rebuild tenseurs ({time_bin}) · {window_label}")
+    tensors, sn_extra, tweet_author = build_all_tensors(
+        csv_path,
+        pool,
+        t0=t0,
+        t1=t1,
+        min_count=float(cfg.get("min_count") or 1.0),
+        max_urls=int(cfg.get("max_urls") or 2000),
+        max_domains=int(cfg.get("max_domains") or 800),
+        max_hashtags=int(cfg.get("max_hashtags") or 800),
+        max_targets=int(cfg.get("max_targets") or 2500),
+        max_bigrams=int(cfg.get("max_bigrams") or 2000),
+        max_trigrams=int(cfg.get("max_trigrams") or 1500),
+        min_users_ngram=int(cfg.get("min_users_ngram") or 3),
+        max_cort=int(cfg.get("max_cort") or 2500),
+        min_users_cort=int(cfg.get("min_users_cort") or 2),
+        with_ngrams=True,
+        time_bin=time_bin,
+        bios=bios,
+    )
+    sn = {str(u): str(s) for u, s in zip(pool["user_id"], pool["screen_name"])}
+    sn.update(sn_extra)
+    pool_ids = set(pool["user_id"].astype(str))
+    profiles = collect_user_behaviors(
+        csv_path, t0=t0, t1=t1, pool_ids=pool_ids, tweet_author=tweet_author
+    )
+    for uid, bio in bios.items():
+        if uid in profiles:
+            profiles[uid]["bio"] = bio
+
+    mulot_lib = out_dir / "lib"
+    new_mods: list[dict] = []
+    for key, cols, hu, ht, mk in wanted:
+        df = tensors.get(key)
+        if df is None or df.empty or df[cols[0]].nunique() < 20:
+            log(f"  skip {key}: trop vide")
+            continue
+        df.to_csv(out_dir / f"tensor_{key}.csv", index=False)
+        log(f"CP-ALS[{backend}] {key} R={rank} · nnz={len(df):,}")
+        enc = encode_triples(df, cols)
+        ii, jj, kk, vv, a_ids, b_ids, c_ids = enc
+        dim_names = (cols[0].replace("retweeted_user_id", "rt_target"), cols[1], cols[2])
+        try:
+            if backend == "mulot":
+                A, B, C, lam = run_mulot_cp_als(
+                    ii, jj, kk, vv, a_ids, b_ids, c_ids,
+                    rank=rank,
+                    n_iter=n_iter,
+                    work_dir=out_dir / "_mulot" / key,
+                    dim_names=dim_names,
+                    prefix=key,
+                    lib_dir=mulot_lib,
+                )
+            else:
+                A, B, C, lam = sparse_cp_als(
+                    ii, jj, kk, vv, (len(a_ids), len(b_ids), len(c_ids)), rank, n_iter, seed=51
+                )
+            pred = np.sum(A[ii] * B[jj] * C[kk] * lam, axis=1)
+            err = float(np.linalg.norm(vv - pred) / (np.linalg.norm(vv) + 1e-12))
+            fac_dir = out_dir / key
+            fac_dir.mkdir(exist_ok=True)
+            pd.DataFrame(
+                [
+                    {"entity": a_ids[i], "rank": r, "value": float(A[i, r])}
+                    for i in range(len(a_ids))
+                    for r in range(rank)
+                ]
+            ).to_csv(fac_dir / "user_explicit.csv", index=False)
+            pd.DataFrame(
+                [{"rank": r, "lambda": float(lam[r])} for r in range(rank)]
+            ).to_csv(fac_dir / "lambdas.csv", index=False)
+            if key in {"uhturl", "ungurl", "uhturt"}:
+                umids = user_mid_index(df, cols[0], cols[2])
+            else:
+                umids = user_mid_index(df, cols[0], cols[1])
+            mod = build_modality_payload(
+                key=key,
+                user_ids=a_ids,
+                A=A,
+                mid_ids=b_ids,
+                B=B,
+                day_ids=c_ids,
+                C=C,
+                sn=sn,
+                err_nnz=round(err, 4),
+                time_bin=time_bin,
+                profiles=profiles,
+                bios=bios,
+                user_mids=umids,
+                lambdas=lam,
+                has_users=hu,
+                has_time=ht,
+                mode0_kind=mk,
+            )
+            new_mods.append(mod)
+            top = ((mod.get("aggregate") or {}).get("top_actors") or [{}])[0].get("label", "—")
+            log(f"  OK {key} err={err:.3f} · mode0={mod['n_users']} · top={top}")
+        except Exception as e:
+            log(f"  alt {key} failed: {e}")
+
+    if not new_mods:
+        log("Aucun axe alt. produit.")
+        return
+
+    by_key = {m["key"]: m for m in data["modalities"]}
+    for m in new_mods:
+        by_key[m["key"]] = m
+    order_alt = [k for k, *_ in ALT_AXIS_SPECS]
+    simples = [m for m in data["modalities"] if not str(m["key"]).startswith("coupled") and m["key"] not in ALT_AXIS_KEYS]
+    alt_mods = [by_key[k] for k in order_alt if k in by_key]
+    coupled = [m for m in data["modalities"] if str(m["key"]).startswith("coupled")]
+    # garder d’éventuels autres simples déjà présents
+    other_simple = [
+        by_key[k] for k in by_key
+        if k not in {m["key"] for m in simples}
+        and k not in ALT_AXIS_KEYS
+        and not str(k).startswith("coupled")
+    ]
+    data["modalities"] = simples + other_simple + alt_mods + coupled
+    payload_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    hour_blob = ""
+    data_js = out_dir / "data.js"
+    if data_js.is_file():
+        txt = data_js.read_text(encoding="utf-8")
+        if "window.HEAT_CP_HOUR" in txt:
+            hour_blob = "\n" + txt[txt.index("window.HEAT_CP_HOUR") :]
+    data_js.write_text(
+        "window.HEAT_CP = " + json.dumps(data, ensure_ascii=False) + ";" + hour_blob,
+        encoding="utf-8",
+    )
+    cfg["modalities"] = [m["key"] for m in data["modalities"]]
+    cfg_path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    try:
+        from build_rapport import write_reports
+
+        write_reports(out_dir)
+    except Exception as e:
+        log(f"  rapports non régénérés: {e}")
+    log(f"Alt-axes OK → +{len(new_mods)} modalités dans {out_dir}")
+
+
 def remulot_existing_run(
     out_dir: Path,
     *,
@@ -4308,10 +4914,11 @@ def remulot_existing_run(
             pd.DataFrame(
                 [{"rank": r, "lambda": float(lam[r])} for r in range(rank)]
             ).to_csv(fac_dir / "lambdas.csv", index=False)
-            if key in {"ucdrt", "ucdng"}:
+            if key in {"ucdrt", "ucdng", "uhturl", "ungurl", "uhturt"}:
                 umids = user_mid_index(df, cols[0], cols[2])
             else:
                 umids = user_mid_index(df, cols[0], cols[1])
+            alt = next(((hu, ht, mk) for k, _c, hu, ht, mk in ALT_AXIS_SPECS if k == key), None)
             by_key[key] = build_modality_payload(
                 key=key,
                 user_ids=a_ids,
@@ -4327,6 +4934,9 @@ def remulot_existing_run(
                 bios=bios,
                 user_mids=umids,
                 lambdas=lam,
+                has_users=None if alt is None else alt[0],
+                has_time=None if alt is None else alt[1],
+                mode0_kind=None if alt is None else alt[2],
             )
             top = ((by_key[key].get("aggregate") or {}).get("top_actors") or [{}])[0].get("label", "—")
             pct = (by_key[key].get("stats") or {}).get("signal_pct")
@@ -4403,6 +5013,11 @@ def parse_args() -> argparse.Namespace:
         "--add-hierarchy-coupled",
         action="store_true",
         help="Ajoute les couplés A–G (screen) depuis tensor_*.csv d’un run existant",
+    )
+    p.add_argument(
+        "--add-alt-axes",
+        action="store_true",
+        help="Ajoute tenseurs simples sans temps (u×o×o) / sans users (o×o×t) à un run existant",
     )
     p.add_argument(
         "--with-coupled",
@@ -4486,6 +5101,15 @@ if __name__ == "__main__":
             phase=args.phase,
             rank=args.rank,
             n_iter=args.iters,
+        )
+    elif args.add_alt_axes:
+        add_alt_axes(
+            out,
+            csv_path=args.csv,
+            phase=args.phase,
+            rank=args.rank,
+            n_iter=args.iters,
+            backend=args.backend,
         )
     else:
         run(args)

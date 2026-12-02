@@ -497,12 +497,15 @@ const TAB_SHORT = {
   coupled_ucd_uut: "création ∥ RT", coupled_ucd_ucort: "création ∥ co-RT",
   coupled_ubio_ucort: "bio ∥ co-RT", coupled_umed_ucort: "média ∥ co-RT",
   coupled_uut_uurlt: "RT ∥ URL", coupled_uut_ubigram: "RT ∥ n-gramme",
+  uhturl: "u × ht × URL", ungurl: "u × n-gr. × URL", uhturt: "u × ht × RT",
+  hturlt: "ht × URL × t", ngurlt: "n-gr. × URL × t", nghtt: "n-gr. × ht × t",
 };
 const FAMILIES = [
   { id:"meta", label:"Méta", keys:["synthese","configs","help","overview"] },
   { id:"objets", label:"Objets (RT inclus)", keys:["uut","uurlt","uudom","uht","ubigram","utrigram"] },
   { id:"horsrt", label:"Hors RT", keys:["uurlt_orig","uudom_orig","uht_orig","ubigram_orig","utrigram_orig","ucort","umed_orig","umedurl_orig"] },
   { id:"profil", label:"Profil", keys:["ucd","ucdrt","ucdng","ubio","ubio_ht","uname"] },
+  { id:"altaxes", label:"Sans user / temps", keys:["uhturl","ungurl","uhturt","hturlt","ngurlt","nghtt"] },
   { id:"couples", label:"Couplés", keys:null },
 ];
 
@@ -600,6 +603,12 @@ function tensorModes(m){
     coupled_ucd_ubio: `(émetteur × jour création × ${t})  ∥  (émetteur × n-gramme bio × ${t})`,
     coupled_uurlt_ucort: `(émetteur × URL × ${t})  ∥  (émetteur × publication cible co-RT × ${t})`,
     coupled_uht_umed_orig: `(émetteur × hashtag × ${t})  ∥  (émetteur × type média (hors RT) × ${t})`,
+    uhturl: `émetteur × hashtag × URL`,
+    ungurl: `émetteur × n-gramme × URL`,
+    uhturt: `émetteur × hashtag × cible RT`,
+    hturlt: `hashtag × URL × ${t}`,
+    ngurlt: `n-gramme × URL × ${t}`,
+    nghtt: `n-gramme × hashtag × ${t}`,
   };
   return MODES[key] || shortLabel(key);
 }
@@ -643,6 +652,12 @@ const CFG_BLURBS = {
   coupled_umed_ucort: "Types média hors RT ∥ co-RT (USER commun).",
   coupled_uut_uurlt: "URL ∥ RT-cible (USER commun).",
   coupled_uut_ubigram: "N-grammes candidats (tous tweets) ∥ RT-cible (USER commun).",
+  uhturl: "Sans temps — co-occurrence hashtag↔URL par émetteur.",
+  ungurl: "Sans temps — co-occurrence n-gramme↔URL par émetteur.",
+  uhturt: "Sans temps — hashtags des RT × cibles.",
+  hturlt: "Sans users — hashtag × URL × temps (objets croisés).",
+  ngurlt: "Sans users — n-gramme × URL × temps.",
+  nghtt: "Sans users — n-gramme × hashtag × temps.",
 };
 
 function cfgCard(key, title){
@@ -728,14 +743,18 @@ function buildConfigsPanel(){
       keys:["uurlt_orig","uudom_orig","uht_orig","ubigram_orig","utrigram_orig","ucort","umed_orig","umedurl_orig"] },
     { h:"Profils — bio & date de création",
       keys:["ucd","ucdrt","ucdng","ubio","ubio_ht","uname"] },
+    { h:"Axes alternatifs — sans temps (u×o×o) ou sans users (o×o×t)",
+      keys:["uhturl","ungurl","uhturt","hturlt","ngurlt","nghtt"] },
     { h:"Configs couplées — deux tenseurs, USER commun (∥)",
       keys: rankedDay.filter(m=>m.key.startsWith("coupled")).map(m=>m.key) },
   ];
   let html = `
     <h3>En quoi consiste chaque configuration de tenseur ?</h3>
-    <p>Toutes les configs simples sont un <b>cube 3D creux</b> : une case = un triplet
+    <p>Les configs classiques sont un <b>cube 3D creux</b> : une case = un triplet
        <em>(émetteur, objet, ${esc(t)})</em> avec valeur = <code>log1p(count)</code>.
-       CP découpe ce cube en <b>R régimes</b> : acteurs × objets × profil temporel (bin ${esc(t)}).</p>
+       Variantes <b>sans temps</b> (émetteur × objet₁ × objet₂) et <b>sans users</b>
+       (objet₁ × objet₂ × ${esc(t)}) complètent le panorama.
+       CP découpe chaque cube en <b>R régimes</b>.</p>
     <div class="schema" aria-label="Schéma tenseur générique">
       <div class="cube">USER<small>émetteur</small></div>
       <div class="op">×</div>
@@ -1003,15 +1022,26 @@ function modSectionHtml(m, grain){
         </div>
       </div>
       <div class="kpi">
-        <div class="box"><div class="v">${fmt(m.n_users)}</div><div class="l">Users</div></div>
+        <div class="box"><div class="v">${fmt(m.n_users)}</div><div class="l">${
+          m.has_users===false
+            ? esc((m.mode0_label||m.mode0_kind||"Mode 0"))
+            : "Users"
+        }</div></div>
         <div class="box"><div class="v">${fmt(m.n_mid)}</div><div class="l">${esc(m.mid_label||"Mid")}</div></div>
-        <div class="box"><div class="v">${fmt(m.n_days)}</div><div class="l">${esc(tlab)}s</div></div>
+        <div class="box"><div class="v">${fmt(m.n_days)}</div><div class="l">${
+          m.has_time===false
+            ? esc(m.mid2_label || "Mode 3")
+            : esc(tlab)+"s"
+        }</div></div>
         <div class="box"><div class="v">R=${m.rank}</div><div class="l">Rang CP</div></div>
       </div>
       <div class="subtabs" id="subtabs-${dk}">
         <button type="button" class="subtab on" data-sub="temps">${
           m.key==="ucdrt" ? "Cibles RT (mode 3)" :
           m.key==="ucdng" ? "N-grammes (mode 3)" :
+          m.key==="uhturl" || m.key==="ungurl" ? "URLs (mode 3)" :
+          m.key==="uhturt" ? "Cibles RT (mode 3)" :
+          m.has_time===false ? "Mode 3 (tous rangs)" :
           "Temps (tous rangs)"
         }</button>
         ${(m.components||[]).map(c => {
