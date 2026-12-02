@@ -70,10 +70,10 @@ Seul le MID change. Couplées = deux cubes avec **même facteur USER**.
 | `ucdng` | user × creation_bin × n-gramme | cohortes de création × n-grammes lemmatisés (**sans** bin d’activité) |
 | `ubio` / `ubio_ht` | user × bio_ngram\|tag × temps | n-grammes bio candidats (n=2..4, PMI+longest-match) / hashtags |
 | `uname` | user × token display_name × temps | proxy profil (toujours dans le CSV) |
-| `coupled_ubigram_uurlt` | ubigram ∥ uurlt | **A** N-gramme × URL |
-| `coupled_cort_ubigram_orig` | ubigram_orig ∥ ucort | **B** N-gramme × co-RT (**défaut**) |
+| `coupled_ubigram_uurlt` | ubigram_orig ∥ uurlt | **A** N-gramme **hors RT** × URL |
+| `coupled_cort_ubigram_orig` | ubigram_orig ∥ ucort | **B** N-gramme hors RT × co-RT (**défaut**) |
 | `coupled_ucort_uurlt_orig` | ucort ∥ uurlt_orig | **C** bras co-RT × URL hors RT (triptyque) |
-| `coupled_umed_ubigram_orig` | umed_orig ∥ ubigram_orig | **D** Comportement × n-gramme (**défaut**) |
+| `coupled_umed_ubigram_orig` | umed_orig ∥ ubigram_orig | **D** Comportement × n-gramme hors RT (**défaut**) |
 | `coupled_ucd_ubio` | ucd ∥ ubio | **E** Activité × profil |
 | `coupled_uurlt_ucort` | uurlt ∥ ucort | **F** Ressource × synchronisation |
 | `coupled_uht_umed_orig` | uht ∥ umed_orig | **G** Frame × type de tweet |
@@ -82,7 +82,9 @@ Seul le MID change. Couplées = deux cubes avec **même facteur USER**.
 | `coupled_ubio_ucort` | ubio ∥ ucort | bio ∥ co-RT (**défaut**) |
 | `coupled_umed_ucort` | umed_orig ∥ ucort | média hors RT ∥ co-RT (**défaut**) |
 | `coupled_uut_uurlt` | uurlt ∥ uut | RT-cible + liens (`--with-coupled`) |
-| `coupled_uut_ubigram` | ubigram ∥ uut | RT-cible + n-grammes (`--with-coupled`) |
+| `coupled_uut_ubigram` | ubigram_orig ∥ uut | RT-cible + n-grammes **hors RT** (`--with-coupled`) |
+
+Règle : tout bras **n-gramme / trigramme** d’un couplé = tenseur `*_orig` (publications propres uniquement).
 | `uhturl` | user × hashtag × URL | **sans temps** — co-occurrence ht↔URL |
 | `ungurl` | user × n-gramme × URL | **sans temps** — n-gramme↔URL |
 | `uhturt` | user × hashtag × cible RT | **sans temps** — ht des RT × cibles |
@@ -211,6 +213,7 @@ Couplage : seulement avec `--with-coupled`.
 
 ## Historique
 
+- 2026-12-02 — Couplés à bras n-gramme : toujours `ubigram_orig` / `utrigram_orig` (hors RT) — A (`coupled_ubigram_uurlt`) et `coupled_uut_ubigram` inclus.
 - 2026-12-02 — `uemb` / `uemb_orig` : USER × cluster embedding MiniLM (KMeans) × temps — `tweet_embeddings.py`, `--add-embed`.
 - 2026-12-02 — Axes alt. CP simples : sans temps (`uhturl`, `ungurl`, `uhturt`) et sans users (`hturlt`, `ngurlt`, `nghtt`) — famille UI « Sans user / temps », `--add-alt-axes`.
 - 2026-12-02 — Acteurs & pubs : `users_excluded` (grisés, hors analyses) + panneau publications (filtre RT / objets MID) via `--attach-pubs` / `attach_publications.py`.

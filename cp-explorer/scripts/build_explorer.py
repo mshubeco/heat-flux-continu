@@ -154,9 +154,9 @@ MODALITY_META = {
         "coupled": True,
     },
     "coupled_uut_ubigram": {
-        "label": "Couplé RT × n-grammes",
-        "blurb": "Deux tenseurs (n-grammes candidats et RT) avec facteur USER partagé.",
-        "mid_label": "N-grammes (tenseur 1)",
+        "label": "Couplé RT × n-grammes hors RT",
+        "blurb": "N-grammes hors RT ∥ cibles RT — USER partagé (bras lexical = publications propres seulement).",
+        "mid_label": "N-grammes hors RT (tenseur 1)",
         "mid2_label": "Cibles RT (tenseur 2)",
         "coupled": True,
     },
@@ -259,9 +259,9 @@ MODALITY_META = {
     },
     # Hiérarchie expérimentations A–G (base USER × TEMPS ; couplage USER)
     "coupled_ubigram_uurlt": {
-        "label": "A · Couplé n-grammes × URL",
-        "blurb": "USER partagé : n-grammes candidats ∥ URLs (Coord. forte · Manip. forte).",
-        "mid_label": "N-grammes (tenseur 1)",
+        "label": "A · Couplé n-grammes hors RT × URL",
+        "blurb": "USER partagé : n-grammes hors RT ∥ URLs (bras lexical = publications propres seulement).",
+        "mid_label": "N-grammes hors RT (tenseur 1)",
         "mid2_label": "URLs (tenseur 2)",
         "coupled": True,
     },
@@ -509,9 +509,9 @@ def modality_meta_for(time_bin: str) -> dict:
             "URLs (tenseur 1)",
         ),
         "coupled_uut_ubigram": (
-            "Couplé RT × n-grammes",
-            f"Deux tenseurs (n-grammes candidats ∥ RT cible), USER partagé, bin {t}.",
-            "N-grammes (tenseur 1)",
+            "Couplé RT × n-grammes hors RT",
+            f"N-grammes hors RT ∥ RT cible (USER partagé). Bin {t}.",
+            "N-grammes hors RT (tenseur 1)",
         ),
         "coupled_cort_ubigram_orig": (
             "B · Couplé co-RT × n-grammes hors RT",
@@ -589,9 +589,9 @@ def modality_meta_for(time_bin: str) -> dict:
             "Types média (tenseur 1)",
         ),
         "coupled_ubigram_uurlt": (
-            "A · Couplé n-grammes × URL",
-            f"N-grammes candidats ∥ URLs (USER partagé). Bin {t}.",
-            "N-grammes (tenseur 1)",
+            "A · Couplé n-grammes hors RT × URL",
+            f"N-grammes hors RT ∥ URLs (USER partagé). Bin {t}.",
+            "N-grammes hors RT (tenseur 1)",
         ),
         "coupled_ucort_uurlt_orig": (
             "C · Couplé co-RT × URL hors RT",
@@ -668,7 +668,7 @@ def modality_meta_for(time_bin: str) -> dict:
         "umed_orig": f"émetteur × type média (hors RT) × {t}",
         "umedurl_orig": f"émetteur × URL média (hors RT) × {t}",
         "coupled_uut_uurlt": f"(émetteur × URL × {t})  ∥  (émetteur × cible RT × {t})",
-        "coupled_uut_ubigram": f"(émetteur × n-gramme × {t})  ∥  (émetteur × cible RT × {t})",
+        "coupled_uut_ubigram": f"(émetteur × n-gramme hors RT × {t})  ∥  (émetteur × cible RT × {t})",
         "coupled_cort_ubigram_orig": f"(émetteur × n-gramme hors RT × {t})  ∥  (émetteur × publication cible co-RT × {t})",
         "coupled_cort_utrigram_orig": f"(émetteur × trigramme hors RT × {t})  ∥  (émetteur × publication cible co-RT × {t})",
         "coupled_ucd_uut": f"(émetteur × jour création × {t})  ∥  (émetteur × cible RT × {t})",
@@ -676,7 +676,7 @@ def modality_meta_for(time_bin: str) -> dict:
         "coupled_ubio_ucort": f"(émetteur × n-gramme bio × {t})  ∥  (émetteur × publication cible co-RT × {t})",
         "coupled_umed_ucort": f"(émetteur × type média hors RT × {t})  ∥  (émetteur × publication cible co-RT × {t})",
         "coupled_umed_ubigram_orig": f"(émetteur × type média hors RT × {t})  ∥  (émetteur × n-gramme hors RT × {t})",
-        "coupled_ubigram_uurlt": f"(émetteur × n-gramme × {t})  ∥  (émetteur × URL × {t})",
+        "coupled_ubigram_uurlt": f"(émetteur × n-gramme hors RT × {t})  ∥  (émetteur × URL × {t})",
         "coupled_ucort_uurlt_orig": f"(émetteur × publication cible co-RT × {t})  ∥  (émetteur × URL (hors RT) × {t})",
         "coupled_ucd_ubio": f"(émetteur × jour création × {t})  ∥  (émetteur × n-gramme bio × {t})",
         "coupled_uurlt_ucort": f"(émetteur × URL × {t})  ∥  (émetteur × publication cible co-RT × {t})",
@@ -2298,11 +2298,11 @@ def network_mode_for(key: str) -> dict:
             "edge_fr": "cibles RT partagées",
             "directed": False,
         }
-    if "ubigram_orig" in k:
+    if "ubigram_orig" in k or k in {"coupled_ubigram_uurlt", "coupled_uut_ubigram"}:
         return {
             "kind": "co_mid",
             "label": "Co-n-grammes hors RT (MID Ck)",
-            "edge_fr": "n-grammes partagés",
+            "edge_fr": "n-grammes hors RT partagés",
             "directed": False,
         }
     if "uemb_orig" in k:
@@ -2931,7 +2931,7 @@ def aggregate_modality(
         "umed_orig": "types média hors RT",
         "umedurl_orig": "URLs média hors RT",
         "coupled_uut_uurlt": "URLs",
-        "coupled_uut_ubigram": "n-grammes",
+        "coupled_uut_ubigram": "n-grammes hors RT",
         "coupled_cort_ubigram_orig": "n-grammes hors RT",
         "coupled_cort_utrigram_orig": "trigrammes hors RT",
         "coupled_ucd_uut": "jours de création",
@@ -2939,7 +2939,7 @@ def aggregate_modality(
         "coupled_ubio_ucort": "n-grammes bio",
         "coupled_umed_ucort": "types média hors RT",
         "coupled_umed_ubigram_orig": "types média hors RT",
-        "coupled_ubigram_uurlt": "n-grammes",
+        "coupled_ubigram_uurlt": "n-grammes hors RT",
         "coupled_ucort_uurlt_orig": "publication cible co-RT",
         "coupled_ucd_ubio": "jours de création",
         "coupled_uurlt_ucort": "URLs",
@@ -3193,7 +3193,7 @@ def build_modality_payload(
         if key == "coupled_uut_uurlt":
             class_key = "uurlt"
         elif key in {"coupled_uut_ubigram", "coupled_ubigram_uurlt"}:
-            class_key = "ubigram"
+            class_key = "ubigram_orig"
         elif key == "coupled_cort_ubigram_orig":
             class_key = "ubigram_orig"
         elif key == "coupled_cort_utrigram_orig":
@@ -4034,7 +4034,7 @@ def run(args: argparse.Namespace) -> None:
 
     # Couplés A–G (hiérarchie screen) + historiques ; chaque bras = USER × MID × temps
     default_coupled = [
-        ("coupled_ubigram_uurlt", "ubigram", "uurlt", 18),          # A
+        ("coupled_ubigram_uurlt", "ubigram_orig", "uurlt", 18),      # A · n-gr. hors RT
         ("coupled_cort_ubigram_orig", "ubigram_orig", "ucort", 11),  # B
         ("coupled_ucort_uurlt_orig", "ucort", "uurlt_orig", 19),     # C (bras URL)
         ("coupled_umed_ubigram_orig", "umed_orig", "ubigram_orig", 17),  # D
@@ -4097,7 +4097,7 @@ def run(args: argparse.Namespace) -> None:
 
     # Couplés historiques RT-cible (optionnels)
     if args.with_coupled:
-        for coup_key, mid_key in (("coupled_uut_uurlt", "uurlt"), ("coupled_uut_ubigram", "ubigram")):
+        for coup_key, mid_key in (("coupled_uut_uurlt", "uurlt"), ("coupled_uut_ubigram", "ubigram_orig")):
             if "uut" not in encoded or mid_key not in encoded:
                 continue
             log(f"CoupledALS[{backend}] uut×{mid_key} R={rank}")
@@ -4271,8 +4271,8 @@ def enrich_existing_run(
             "coupled_umed_ucort": "umed_orig",
             "coupled_umed_ubigram_orig": "umed_orig",
             "coupled_uut_uurlt": "uurlt",
-            "coupled_uut_ubigram": "ubigram",
-            "coupled_ubigram_uurlt": "ubigram",
+            "coupled_uut_ubigram": "ubigram_orig",
+            "coupled_ubigram_uurlt": "ubigram_orig",
             "coupled_ucort_uurlt_orig": "ucort",
             "coupled_uurlt_ucort": "uurlt",
             "coupled_uht_umed_orig": "uht",
@@ -4418,7 +4418,7 @@ _TENSOR_COLS = {
 
 # Couplés A–G (+ manquants) à injecter dans un run existant
 HIERARCHY_COUPLED = [
-    ("coupled_ubigram_uurlt", "ubigram", "uurlt", 18),
+    ("coupled_ubigram_uurlt", "ubigram_orig", "uurlt", 18),  # A · n-gr. hors RT seulement
     ("coupled_cort_ubigram_orig", "ubigram_orig", "ucort", 11),
     ("coupled_ucort_uurlt_orig", "ucort", "uurlt_orig", 19),
     ("coupled_umed_ubigram_orig", "umed_orig", "ubigram_orig", 17),
@@ -4435,7 +4435,7 @@ ALL_COUPLED_PAIRS = HIERARCHY_COUPLED + [
     ("coupled_ubio_ucort", "ubio", "ucort", 15),
     ("coupled_umed_ucort", "umed_orig", "ucort", 16),
     ("coupled_uut_uurlt", "uurlt", "uut", 7),
-    ("coupled_uut_ubigram", "ubigram", "uut", 8),
+    ("coupled_uut_ubigram", "ubigram_orig", "uut", 8),  # n-gr. hors RT seulement
 ]
 ALL_COUPLED_MAP = {ck: (k1, k2, seed) for ck, k1, k2, seed in ALL_COUPLED_PAIRS}
 
