@@ -131,6 +131,14 @@ table.actor-metrics .excl-tag {
 .comp-graphs { display:grid; grid-template-columns:1fr; gap:12px; }
 .comp-graphs > div { min-width:0; overflow:hidden; }
 .comp-graphs.who-first .plot-time { order:3; }
+.subtab.comp-tab.weak { opacity:.55; border-style:dashed; }
+.comp-weak-banner {
+  margin:0 0 10px; padding:8px 12px; border-radius:10px;
+  background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:13px;
+}
+.mid-sparse-hint { margin:0 0 8px; font-size:12px; color:var(--muted); }
+.comp-brief-cols.cols3 { grid-template-columns:1fr 1fr 1fr; }
+@media (max-width:1100px){ .comp-brief-cols.cols3 { grid-template-columns:1fr 1fr; } }
 @media (min-width:900px){
   .comp-graphs { grid-template-columns:1fr 1fr; }
   .comp-graphs.has-mid2 > div:nth-child(3) { grid-column:1 / -1; }
@@ -228,7 +236,7 @@ table.actor-metrics .toplist li { white-space:nowrap; }
     <div id="comps"></div>
   </section>
 </div>
-<script src="data.js?v=58762296"></script>
+<script src="data.js?v=59994894"></script>
 <script>
 const KEY = "uname";
 const DATA = window.HEAT_CP;

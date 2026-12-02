@@ -219,6 +219,17 @@ table.actor-metrics .excl-tag {
   padding:16px; color:var(--muted); font-size:13px; text-align:center;
   background:var(--soft); border-radius:10px; border:1px dashed var(--line);
 }
+.subtab.comp-tab.weak { opacity:.55; border-style:dashed; }
+.comp-weak-banner {
+  margin:0 0 10px; padding:8px 12px; border-radius:10px;
+  background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:13px;
+}
+.mid-sparse-hint {
+  margin:0 0 8px; font-size:12px; color:var(--muted);
+}
+.comp-brief-cols.cols3 { grid-template-columns:1fr 1fr 1fr; }
+@media (max-width:1100px){ .comp-brief-cols.cols3 { grid-template-columns:1fr 1fr; } }
+@media (max-width:800px){ .comp-brief-cols.cols3 { grid-template-columns:1fr; } }
 details.comp-fold {
   border:1px solid var(--line); border-radius:12px; background:#fff;
   margin:0 0 12px; padding:0;
@@ -457,7 +468,7 @@ tr:hover td { background:#f7fafb; }
   <p class="footer">Généré par <code>build_rapport.py</code> · explorateur interactif : <a href="index.html">index.html</a></p>
 </div>
 
-<script src="data.js?v=58762296"></script>
+<script src="data.js?v=59994894"></script>
 <script>
 const DATA = window.HEAT_CP;
 const DATA_HOUR = window.HEAT_CP_HOUR || null;
@@ -1046,11 +1057,15 @@ function modSectionHtml(m, grain){
   const facCCap = ax.hasTime
     ? `Poids du facteur <b>${esc(ax.mode2)}</b> pour chaque composante (non tronqué).`
     : `Contribution CP du facteur C (<b>${esc(ax.mode2)}</b>) — ce tenseur n’a <b>pas</b> d’axe temps.`;
-  const sec1Title = `1 · Facteurs A × B — ${esc(ax.mode0)} &amp; ${esc(ax.mode1)}`;
+  const hasMid2 = !!(m.coupled && m.mid2_label);
+  const sec1Title = hasMid2
+    ? `1 · Facteurs — ${esc(ax.mode0)} × ${esc(ax.mode1)} × ${esc(m.mid2_label)}`
+    : `1 · Facteurs A × B — ${esc(ax.mode0)} &amp; ${esc(ax.mode1)}`;
   const sec2Title = ax.hasTime
-    ? `2 · Facteur C — ${esc(ax.mode2)}`
+    ? `2 · Facteur C — ${esc(ax.mode2)}${hasMid2 ? ` <span class="hint">(bras 1 plein · bras 2 pointillé)</span>` : ""}`
     : `2 · Facteur C — ${esc(ax.mode2)} <span class="hint">(pas un axe temps)</span>`;
   const foldActorsLabel = ax.hasUsers ? "Émetteurs &amp; pubs" : esc(ax.mode0);
+  const nMid2 = m.n_mid2 != null ? m.n_mid2 : (m.stats && m.stats.n_mid2);
   return `
     <section class="panel section-mod tab-panel" id="panel-mod-${dk}" data-tab="${tab}" data-grain="${grain}" data-key="${esc(m.key)}" role="tabpanel" hidden>
       <div class="mod-banner">
@@ -1065,6 +1080,7 @@ function modSectionHtml(m, grain){
       <div class="kpi">
         <div class="box"><div class="v">${fmt(m.n_users)}</div><div class="l">${esc(ax.mode0)}</div></div>
         <div class="box"><div class="v">${fmt(m.n_mid)}</div><div class="l">${esc(ax.mode1)}</div></div>
+        ${hasMid2 ? `<div class="box"><div class="v">${fmt(nMid2||"—")}</div><div class="l">${esc(m.mid2_label)}</div></div>` : ""}
         <div class="box"><div class="v">${fmt(m.n_days)}</div><div class="l">${esc(ax.mode2)}</div></div>
         <div class="box"><div class="v">R=${m.rank}</div><div class="l">Rang CP</div></div>
       </div>
@@ -1073,7 +1089,10 @@ function modSectionHtml(m, grain){
         ${(m.components||[]).map(c => {
           const pct = compSignalPct(c);
           const pctLab = pct!=null ? `<span class="pct">${pct}%</span>` : "";
-          return `<button type="button" class="subtab comp-tab" data-sub="c${c.id}" style="--c:${COLORS[(c.id-1)%COLORS.length]}" title="% du signal Kruskal (λ)">C${c.id}${pctLab}</button>`;
+          const weak = c.weak_signal || (pct!=null && pct < 1);
+          const cls = weak ? "subtab comp-tab weak" : "subtab comp-tab";
+          const tip = weak ? "Rang faible (&lt;1% du signal Kruskal)" : "% du signal Kruskal (λ)";
+          return `<button type="button" class="${cls}" data-sub="c${c.id}" style="--c:${COLORS[(c.id-1)%COLORS.length]}" title="${tip}">C${c.id}${pctLab}</button>`;
         }).join("")}
         <button type="button" class="subtab" data-sub="diag">Homogénéité / diag</button>
       </div>
@@ -1105,7 +1124,7 @@ function modSectionHtml(m, grain){
               <div id="cmid-${dk}-c${c.id}" class="plot tall"></div>
             </div>
             <div id="cmid2wrap-${dk}-c${c.id}" hidden>
-              <h4>${esc(m.mid2_label||"MID₂")}</h4>
+              <h4>${esc(m.mid2_label||"MID₂")} <span class="hint">bras 2 (tenseur 2)</span></h4>
               <div id="cmid2-${dk}-c${c.id}" class="plot tall"></div>
             </div>
           </div>
@@ -1124,7 +1143,7 @@ function modSectionHtml(m, grain){
         <details class="comp-fold" id="csig-fold-${dk}-c${c.id}" data-deep="sig">
           <summary>Signature A×C / B×C <span class="hint">ouvrir si besoin</span></summary>
           <div class="fold-body">
-            <p class="sig-sub">w<sub>A</sub>×w<sub>C</sub> et w<sub>B</sub>×w<sub>C</sub> (${esc(ax.mode0)} × ${esc(ax.mode2)} · ${esc(ax.mode1)} × ${esc(ax.mode2)})</p>
+            <p class="sig-sub">w<sub>A</sub>×w<sub>C</sub> et w<sub>B</sub>×w<sub>C</sub> (${esc(ax.mode0)} × ${esc(ax.mode2)} · ${esc(ax.mode1)} × ${esc(ax.mode2)})${m.mid2_label?` · bras 2 <b>${esc(m.mid2_label)}</b> : voir §1 (barres) — non replié ici` : ""}</p>
             <div id="csig-${dk}-c${c.id}" class="plot sig-plot"></div>
           </div>
         </details>
@@ -1933,10 +1952,11 @@ function paintMod(grain, key){
     line:{color:COLORS[i%COLORS.length], width:2}, marker:{size:5}
   }));
   if (m.coupled) {
+    const arm2 = shortMidLabel(m.mid2_label) || "bras 2";
     (m.components||[]).forEach((c,i)=>{
       if (!c.time2) return;
       traces.push({
-        type:"scatter", mode:"lines", name:"C"+c.id+" · 2",
+        type:"scatter", mode:"lines", name:"C"+c.id+" · "+arm2,
         x:c.time2.map(d=>d.day), y:c.time2.map(d=>d.w),
         line:{color:COLORS[i%COLORS.length], width:1.5, dash:"dot"}
       });
@@ -2037,15 +2057,18 @@ function paintMod(grain, key){
   // --- Une page par composante : brief + qui/quoi d’abord, lourds en différé ---
   (m.components||[]).forEach((c, i) => {
     const col = COLORS[i % COLORS.length];
-    fillCompBrief(dk, c, col, m.mid_label);
+    fillCompBrief(dk, c, col, m.mid_label, m);
     const tTraces = [{
       type:"scatter", mode:"lines+markers", name:"C"+c.id,
       x:(c.time||[]).map(d=>d.day), y:(c.time||[]).map(d=>d.w),
       line:{color:col, width:2.5}, marker:{size:6}
     }];
     if (c.time2) {
+      const arm2 = shortMidLabel(m.mid2_label) || "bras 2";
+      const arm1 = shortMidLabel(m.mid_label) || "bras 1";
+      tTraces[0].name = "C"+c.id+" · "+arm1;
       tTraces.push({
-        type:"scatter", mode:"lines+markers", name:"C"+c.id+" · couche 2",
+        type:"scatter", mode:"lines+markers", name:"C"+c.id+" · "+arm2,
         x:c.time2.map(d=>d.day), y:c.time2.map(d=>d.w),
         line:{color:col, width:1.8, dash:"dot"}, marker:{size:5}
       });
@@ -2059,6 +2082,20 @@ function paintMod(grain, key){
     hbarPlot(`cmid-${dk}-c${c.id}`, c.mid, col);
     const wrap2 = document.getElementById(`cmid2wrap-${dk}-c${c.id}`);
     const whoGraphs = document.querySelector(`#cwho-${dk}-c${c.id} .comp-graphs`);
+    const whoSec = document.getElementById(`cwho-${dk}-c${c.id}`);
+    if (whoSec) {
+      const nMid = (c.mid||[]).length;
+      let hint = "";
+      if (nMid > 0 && nMid <= 3) {
+        hint = `<p class="mid-sparse-hint">Facteur B très pauvre (${nMid} modalités) — typique des types média ; lire surtout MID₂ / émetteurs.</p>`;
+      }
+      const old = whoSec.querySelector(".mid-sparse-hint");
+      if (old) old.remove();
+      if (hint) {
+        const title = whoSec.querySelector(".sec-title");
+        if (title) title.insertAdjacentHTML("afterend", hint);
+      }
+    }
     if (wrap2) {
       if (c.mid2 && c.mid2.length) {
         wrap2.hidden = false;
@@ -2073,6 +2110,26 @@ function paintMod(grain, key){
     if (behBox) behBox.innerHTML = behaviorTopsPanel(c.behavior_tops);
     wireCompFolds(grain, key, c, col, m);
   });
+}
+
+function shortMidLabel(lab){
+  if (!lab) return "";
+  return String(lab)
+    .replace(/\s*\(tenseur\s*[12]\)\s*/ig, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 28);
+}
+
+function formatLagChip(met){
+  if (!met || met.lag_days==null) return "";
+  const u = met.lag_unit || "j";
+  let v = Number(met.lag_days);
+  let lab = `${v} ${u}`;
+  if (u === "h" && Math.abs(v) >= 24) {
+    lab = `${v} h (≈ ${(v/24).toFixed(1)} j)`;
+  }
+  return `<span class="chip">Lag <b>${esc(lab)}</b></span>`;
 }
 
 function briefTopList(rows, n, {hash=false, web=false}={}){
@@ -2094,13 +2151,22 @@ function compSignalPct(c){
   if (v==null || Number.isNaN(Number(v))) return null;
   return Math.round(Number(v) * 10) / 10;
 }
-function fillCompBrief(dk, c, col, midLabel){
+function fillCompBrief(dk, c, col, midLabel, m){
   const el = document.getElementById(`cbrief-${dk}-c${c.id}`);
   if (!el) return;
   const met = c.metrics || {};
-  const midLab = midLabel || "Objets";
+  const midLab = midLabel || (m && m.mid_label) || "Objets";
+  const mid2Lab = (m && m.mid2_label) || null;
   const pct = compSignalPct(c);
+  const weak = c.weak_signal || (pct!=null && pct < 1);
+  const relaxed = met.magnitude_relaxed || (c.behavior_tops||{}).magnitude_relaxed;
+  const nRet = (c.users||[]).filter(u=>!u.below_magnitude).length;
+  const mid2Chip = (c.mid2&&c.mid2.length)
+    ? ` · ${c.mid2.length} ${esc(String(mid2Lab||"MID₂").toLowerCase())}`
+    : "";
+  const armCos = met.arm_cos;
   el.innerHTML = `
+    ${weak?`<div class="comp-weak-banner">Rang faible (&lt;1&nbsp;% du signal Kruskal) — à lire avec prudence (bruit / résidu).</div>`:""}
     <div class="comp-brief-kpis">
       <span class="chip" style="background:${col};color:#fff">C${c.id}</span>
       ${pct!=null?`<span class="comp-signal" title="Part du signal Kruskal |λ|/Σ|λ|">${pct}% du signal</span>`:""}
@@ -2108,11 +2174,13 @@ function fillCompBrief(dk, c, col, midLabel){
       <span class="chip">Pic <b>${esc(met.peak||"—")}</b></span>
       <span class="chip">Gini users <b>${met.gini_users??"—"}</b></span>
       <span class="chip">Gini mid <b>${met.gini_mid??"—"}</b></span>
-      ${met.lag_days!=null?`<span class="chip">Lag <b>${met.lag_days} ${esc(met.lag_unit||"j")}</b></span>`:""}
-      <span class="chip">${(c.users||[]).filter(u=>!u.below_magnitude).length} acteurs retenus · ${(c.mid||[]).length} ${esc(midLab).toLowerCase()}</span>
+      ${formatLagChip(met)}
+      ${armCos!=null?`<span class="chip" title="Cosinus A bras1 ↔ A bras2 (après alignement de signe)">Accord bras <b>${armCos}</b></span>`:""}
+      ${relaxed?`<span class="chip" title="Moins de 5 acteurs au seuil d’ordre de grandeur — top élargi">Seuil assoupli</span>`:""}
+      <span class="chip">${nRet} acteurs retenus · ${(c.mid||[]).length} ${esc(midLab).toLowerCase()}${mid2Chip}</span>
       ${(c.users_excluded||[]).length?`<span class="chip" style="opacity:.75">${(c.users_excluded||[]).length} exclus (gris)</span>`:""}
     </div>
-    <div class="comp-brief-cols">
+    <div class="comp-brief-cols${c.mid2&&c.mid2.length?" cols3":""}">
       <div>
         <h5>Top acteurs (coup d’œil)</h5>
         <ol>${briefTopList((c.users||[]).filter(u=>!u.below_magnitude), 5)}</ol>
@@ -2121,6 +2189,10 @@ function fillCompBrief(dk, c, col, midLabel){
         <h5>Top ${esc(midLab)} (coup d’œil)</h5>
         <ol>${briefTopList(c.mid, 5, {web:true})}</ol>
       </div>
+      ${c.mid2&&c.mid2.length?`<div>
+        <h5>Top ${esc(mid2Lab||"MID₂")} (coup d’œil)</h5>
+        <ol>${briefTopList(c.mid2, 5, {web:true})}</ol>
+      </div>`:""}
     </div>`;
 }
 

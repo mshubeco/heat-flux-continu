@@ -3071,6 +3071,7 @@ def build_modality_payload(
     user_mids: dict[str, Counter] | None = None,
     top_users: int = 40,
     lambdas=None,
+    arm_cos=None,
     has_users: bool | None = None,
     has_time: bool | None = None,
     mode0_kind: str | None = None,
@@ -3097,16 +3098,24 @@ def build_modality_payload(
         elif lam.size > rank:
             lam = lam[:rank]
     # ALS ne trie pas les rangs : on réordonne C1…CR par |λ| décroissant (signal Kruskal)
+    # order[r_affichage] = rang MuLOT d’origine (CSV explicit)
     order = np.argsort(-np.abs(lam))
-    if not np.array_equal(order, np.arange(rank)):
-        A = A[:, order]
-        B = B[:, order]
-        C = C[:, order]
-        lam = lam[order]
-        if D is not None:
-            D = D[:, order]
-        if E is not None:
-            E = E[:, order]
+    A = A[:, order]
+    B = B[:, order]
+    C = C[:, order]
+    lam = lam[order]
+    if D is not None:
+        D = D[:, order]
+    if E is not None:
+        E = E[:, order]
+    arm_cos_arr = None
+    if arm_cos is not None:
+        arm_cos_arr = np.asarray(arm_cos, dtype=float)
+        if arm_cos_arr.size < rank:
+            arm_cos_arr = np.pad(arm_cos_arr, (0, rank - arm_cos_arr.size))
+        elif arm_cos_arr.size > rank:
+            arm_cos_arr = arm_cos_arr[:rank]
+        arm_cos_arr = arm_cos_arr[order]
     signal_pcts = signal_pct_from_lambdas(lam)
     meta = modality_meta_for(time_bin)[key]
     has_users = meta.get("has_users", True) if has_users is None else has_users
@@ -3134,9 +3143,22 @@ def build_modality_payload(
             if E is not None:
                 E[:, r] *= -1
         # Mode 0 : même ordre de grandeur que le 1er poids CP
+        # Si <5 retenus (hub unique), élargir au top-15 pour éviter des Ck « 1 acteur »
         retained_raw = top_entities_same_magnitude(user_ids, A, r)
+        magnitude_relaxed = False
+        if len(retained_raw) < 5:
+            magnitude_relaxed = bool(retained_raw)
+            have = {u["id"] for u in retained_raw}
+            for u in top_entities(user_ids, A, r, min(top_users, 15)):
+                if u["id"] in have:
+                    continue
+                retained_raw.append(u)
+                have.add(u["id"])
+                if len(retained_raw) >= 5:
+                    break
         users = [_enrich_mode0(u["id"], u["w"]) for u in retained_raw]
         if not users:
+            magnitude_relaxed = True
             users = [
                 _enrich_mode0(u["id"], u["w"])
                 for u in top_entities(user_ids, A, r, min(top_users, 15))
@@ -3163,6 +3185,7 @@ def build_modality_payload(
                 "top_domains": [],
                 "top_mentions": [],
             }
+        behavior_tops["magnitude_relaxed"] = magnitude_relaxed
         mid = top_entities(mid_ids, B, r, 15)
         for m in mid:
             m["label"] = _label_mid_for_key(key, str(m["id"]), sn)
@@ -3269,6 +3292,9 @@ def build_modality_payload(
                     m["label"] = str(mid_id)
                 else:
                     m["label"] = str(mid_id).replace("_", " ")
+        elif mid2:
+            # Couplé : réseau = objets des deux bras (MID₁ ∪ MID₂)
+            net_mid = list(mid or []) + list(mid2 or [])
         network = (
             build_component_network(
                 users, profs, sn, key=key, mid_items=net_mid, user_mids=user_mids,
@@ -3278,23 +3304,36 @@ def build_modality_payload(
                 users, {}, sn, key=key, mid_items=net_mid, user_mids=user_mids,
             )
         )
+        lag_v = time_lag_value(tseries, tseries2, time_bin) if has_time else None
+        lag_unit = {"day": "j", "hour": "h", "minute": "min"}.get(time_bin, "t")
+        weak = float(signal_pcts[r] or 0) < 1.0
         components.append(
             {
                 "id": r + 1,
+                "mulot_rank": int(order[r]),
                 "label": lab,
                 "lambda": round(float(lam[r]), 6),
                 "signal_pct": signal_pcts[r],
+                "weak_signal": weak,
                 "metrics": {
                     "peak": peak,
                     "gini_users": round(gini([u["w"] for u in users]), 3),
                     "gini_mid": round(gm, 3),
-                    "lag_days": time_lag_value(tseries, tseries2, time_bin) if has_time else None,
-                    "lag_unit": {"day": "j", "hour": "h", "minute": "min"}.get(time_bin, "t"),
+                    "lag_days": lag_v,
+                    "lag_unit": lag_unit,
                     "classes": dict(classes),
                     "n_actors_same_magnitude": behavior_tops["n_actors"],
                     "magnitude_threshold": behavior_tops["magnitude_threshold"],
+                    "magnitude_relaxed": magnitude_relaxed,
+                    "n_mid": len(mid or []),
+                    "n_mid2": len(mid2 or []) if mid2 else 0,
                     "signal_pct": signal_pcts[r],
                     "lambda": round(float(lam[r]), 6),
+                    "weak_signal": weak,
+                    "mulot_rank": int(order[r]),
+                    "arm_cos": (
+                        round(float(arm_cos_arr[r]), 3) if arm_cos_arr is not None else None
+                    ),
                 },
                 "users": users,
                 "users_excluded": users_excluded,
@@ -3307,6 +3346,13 @@ def build_modality_payload(
                 "pubs": {"actors": [], "objects": [], "meta": {"status": "pending"}},
             }
         )
+    # Libellés uniques (évite 3× « Campagne sync… »)
+    _lab_counts: Counter = Counter(c["label"] for c in components)
+    if any(v > 1 for v in _lab_counts.values()):
+        for c in components:
+            if _lab_counts[c["label"]] > 1:
+                c["label"] = f"{c['label']} · C{c['id']}"
+        labels = [c["label"] for c in components]
     # heatmap sample
     mass = np.abs(A).sum(axis=1)
     top_n = min(80, len(user_ids))
@@ -3325,6 +3371,7 @@ def build_modality_payload(
     stats = {
         "n_users": len(user_ids),
         "n_mid": len(mid_ids),
+        "n_mid2": len(mid2_ids) if mid2_ids is not None else 0,
         "n_tbin": len(day_ids),
         "err_nnz": err_nnz,
         "labels": labels,
@@ -3361,6 +3408,7 @@ def build_modality_payload(
         "rank": rank,
         "n_users": len(user_ids),
         "n_mid": len(mid_ids),
+        "n_mid2": len(mid2_ids) if mid2_ids is not None else 0,
         "n_days": len(day_ids),
         "components": components,
         "pca": pca_users(user_ids, A, sn),
@@ -4115,6 +4163,7 @@ def run(args: argparse.Namespace) -> None:
                     bios=bios,
                     user_mids=umids,
                     lambdas=coup.get("lambdas"),
+                    arm_cos=coup.get("arm_cos"),
                 )
             )
         except Exception as e:
@@ -4164,6 +4213,7 @@ def run(args: argparse.Namespace) -> None:
                         bios=bios,
                         user_mids=umids,
                         lambdas=coup.get("lambdas"),
+                        arm_cos=coup.get("arm_cos"),
                     )
                 )
             except Exception as e:
@@ -4335,20 +4385,30 @@ def enrich_existing_run(
             A = np.zeros((len(users), max(ranks) + 1), dtype=float)
             for ent, r, v in zip(df["entity"], df["rank"], df["value"]):
                 A[idx[str(ent)], int(r)] = float(v)
-            by_id = {int(c["id"]): c for c in (m.get("components") or [])}
+            # Map rang CSV (mulot_rank) → composante affichée (après tri |λ|)
+            by_mulot = {}
+            for c in (m.get("components") or []):
+                mr = c.get("mulot_rank")
+                if mr is None:
+                    mr = (c.get("metrics") or {}).get("mulot_rank")
+                if mr is None:
+                    mr = int(c["id"]) - 1
+                by_mulot[int(mr)] = c
             for r in ranks:
                 rows = [
                     enrich_actor_metrics(u["id"], w=u["w"], sn=sn, profiles=profiles, bios=bios)
                     for u in top_entities(users, A, int(r), top_users)
                 ]
-                cid = int(r) + 1
-                if cid in by_id:
-                    by_id[cid]["users"] = rows
-                    net_mid = by_id[cid].get("mid") or []
+                comp = by_mulot.get(int(r))
+                if comp is not None:
+                    comp["users"] = rows
+                    net_mid = comp.get("mid") or []
+                    if comp.get("mid2"):
+                        net_mid = list(net_mid) + list(comp.get("mid2") or [])
                     # ucdrt/ucdng : ne pas filtrer sur les jours de création (MID mode 2)
                     if key in {"ucdrt", "ucdng"}:
                         net_mid = []
-                    by_id[cid]["network"] = build_component_network(
+                    comp["network"] = build_component_network(
                         rows,
                         profiles,
                         sn,
@@ -4356,7 +4416,6 @@ def enrich_existing_run(
                         mid_items=net_mid,
                         user_mids=umids,
                     )
-            m["components"] = [by_id[k] for k in sorted(by_id)]
         else:
             # couplés / sans facteurs disque : enrichir users existants
             for c in m.get("components") or []:
@@ -4584,6 +4643,7 @@ def add_hierarchy_coupled(
                 bios=bios,
                 user_mids=umids,
                 lambdas=coup.get("lambdas"),
+                arm_cos=coup.get("arm_cos"),
             )
             new_mods.append(mod)
             top = ((mod.get("aggregate") or {}).get("top_actors") or [{}])[0].get("label", "—")
@@ -5177,6 +5237,7 @@ def remulot_existing_run(
                     bios=bios,
                     user_mids=umids,
                     lambdas=coup.get("lambdas"),
+                    arm_cos=coup.get("arm_cos"),
                 )
                 top = ((by_key[key].get("aggregate") or {}).get("top_actors") or [{}])[0].get("label", "—")
                 pct = (by_key[key].get("stats") or {}).get("signal_pct")

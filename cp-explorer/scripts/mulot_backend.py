@@ -383,9 +383,16 @@ def run_mulot_coupled_als(
     # USER partagé : moyenne des deux bras — aligner le signe par rang
     # (sinon A ≈ −A2 ⇒ moyenne nulle et « 0 acteurs » alors que B/C ont du signal)
     A2 = _explicit_to_matrix(pd.read_csv(work / f"{prefix}_t2_{d20}_explicit.csv"), common, rank)
+    arm_cos = []
     for r in range(rank):
         if float(np.dot(A[:, r], A2[:, r])) < 0:
             A2[:, r] *= -1
+        n1 = float(np.linalg.norm(A[:, r]))
+        n2 = float(np.linalg.norm(A2[:, r]))
+        if n1 > 1e-12 and n2 > 1e-12:
+            arm_cos.append(float(np.dot(A[:, r], A2[:, r]) / (n1 * n2)))
+        else:
+            arm_cos.append(0.0)
     A = 0.5 * (A + A2)
     D = _explicit_to_matrix(pd.read_csv(work / f"{prefix}_t2_{d21}_explicit.csv"), list(b2), rank)
     E = _explicit_to_matrix(pd.read_csv(work / f"{prefix}_t2_{d22}_explicit.csv"), list(c2), rank)
@@ -406,6 +413,7 @@ def run_mulot_coupled_als(
         "day2": c2,
         "E": E,
         "lambdas": lambdas,
+        "arm_cos": arm_cos,
     }
 
 

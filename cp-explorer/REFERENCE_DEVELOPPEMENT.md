@@ -213,6 +213,7 @@ Couplage : seulement avec `--with-coupled`.
 
 ## Historique
 
+- 2026-12-02 — Couplés (suite) : `mulot_rank` (CSV↔UI) ; seuil acteurs assoupli si &lt;5 ; labels uniques ; `weak_signal` (&lt;1%) ; KPI/MID₂ ; légendes bras 1/2 ; lag h→j ; réseau MID₁∪MID₂ ; `arm_cos` ; cache-bust `data.js?v=`.
 - 2026-12-02 — Couplés : alignement de signe A↔A2 avant moyenne (évite rang à acteurs nuls) ; UI A×B sans overflow Plotly ; `repair_coupled_A.py`.
 - 2026-12-02 — Composantes C1…CR triées par |λ| Kruskal décroissant (ALS ne garantit pas l’ordre).
 - 2026-12-02 — UI axes alt. : graphiques = facteurs CP A×B×C (plus de faux « Acteurs/Temps ») — `has_users` / `has_time` / `mode0_label` / `mode2_label`.

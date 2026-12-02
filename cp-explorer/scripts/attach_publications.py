@@ -133,6 +133,21 @@ def _ensure_users_excluded(mod: dict, out_dir: Path) -> None:
     A = np.zeros((len(users), max(ranks) + 1 if ranks else 1), dtype=float)
     for ent, r, v in zip(df["entity"], df["rank"], df["value"]):
         A[idx[str(ent)], int(r)] = float(v)
+    # Couplés : moyenne A_t1/A_t2 avec alignement de signe (comme mulot_backend)
+    if key.startswith("coupled") and fac.name.endswith("_t1_user_explicit.csv"):
+        t2 = fac.with_name(fac.name.replace("_t1_user_explicit.csv", "_t2_user_explicit.csv"))
+        if t2.is_file():
+            df2 = pd.read_csv(t2, dtype={"entity": str})
+            A2 = np.zeros_like(A)
+            for ent, r, v in zip(df2["entity"], df2["rank"], df2["value"]):
+                i = idx.get(str(ent))
+                rr = int(r)
+                if i is not None and 0 <= rr < A2.shape[1]:
+                    A2[i, rr] = float(v)
+            for rr in range(A.shape[1]):
+                if float(np.dot(A[:, rr], A2[:, rr])) < 0:
+                    A2[:, rr] *= -1
+            A = 0.5 * (A + A2)
 
     sn = {}
     for c in mod.get("components") or []:
@@ -142,7 +157,13 @@ def _ensure_users_excluded(mod: dict, out_dir: Path) -> None:
     for c in mod.get("components") or []:
         if c.get("users_excluded"):
             continue
-        r = int(c["id"]) - 1
+        # mulot_rank = rang CSV d’origine (après tri |λ| affichage ≠ id-1)
+        r = c.get("mulot_rank")
+        if r is None:
+            r = (c.get("metrics") or {}).get("mulot_rank")
+        if r is None:
+            r = int(c["id"]) - 1
+        r = int(r)
         if r < 0 or r >= A.shape[1]:
             c["users_excluded"] = []
             continue
