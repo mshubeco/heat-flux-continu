@@ -221,11 +221,19 @@ table.actor-metrics .excl-tag {
 .comp-graphs {
   display:grid; grid-template-columns:1fr; gap:12px;
 }
+.comp-graphs > div { min-width:0; overflow:hidden; }
 @media (min-width:900px){
   .comp-graphs { grid-template-columns:1fr 1fr; }
+  .comp-graphs.has-mid2 { grid-template-columns:1fr 1fr; }
+  .comp-graphs.has-mid2 > div:nth-child(3) { grid-column:1 / -1; }
   .comp-graphs .plot-time { grid-column:1 / -1; }
 }
 .comp-graphs.who-first .plot-time { order:3; }
+.hbar-empty {
+  display:flex; align-items:center; justify-content:center; min-height:120px;
+  padding:16px; color:var(--muted); font-size:13px; text-align:center;
+  background:var(--soft); border-radius:10px; border:1px dashed var(--line);
+}
 details.comp-fold {
   border:1px solid var(--line); border-radius:12px; background:#fff;
   margin:0 0 12px; padding:0;
@@ -253,8 +261,11 @@ a.x-link:hover, [data-x-user]:hover, a.web-link:hover { color:var(--accent) !imp
 a.web-link { font-weight:600; word-break:break-all; }
 .hbar-html { display:flex; flex-direction:column; gap:5px; padding:4px 2px 8px; max-height:480px; overflow:auto; }
 .hbar-html .row {
-  display:grid; grid-template-columns:minmax(110px,160px) 1fr 52px; gap:8px; align-items:center;
+  display:grid; grid-template-columns:minmax(140px,42%) 1fr 52px; gap:8px; align-items:center;
   font-size:12.5px;
+}
+.hbar-html .row > div:first-child {
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
 }
 .hbar-html .bartrack { background:#edf2f5; border-radius:99px; height:8px; overflow:hidden; }
 .hbar-html .barfill { height:100%; border-radius:99px; background:var(--accent); }
@@ -1847,39 +1858,26 @@ function hbarPlot(elId, rows, color, labelKey="label", wKey="w", n=20){
   const el = document.getElementById(elId);
   if (!el) return;
   const slice = (rows||[]).slice(0, n);
-  const vals = slice.map(r => Number(r[wKey] != null ? r[wKey] : r.w) || 0);
-  const maxV = Math.max(...vals, 1e-9);
-  const anyClick = slice.some(r => {
-    const lab = r[labelKey] || r.id;
-    return xHandle(lab) || looksLikeWeb(lab) || looksLikeWeb(r.id);
-  });
-  // Acteurs (@…) ou URLs/domaines → HTML cliquable (Plotly ne rend pas les ticks cliquables)
-  if (anyClick) {
+  if (!slice.length) {
     el.style.height = "auto";
-    el.innerHTML = `<div class="hbar-html">${slice.map(r => {
-      const lab = r[labelKey] || r.id;
-      const wv = Number(r[wKey] != null ? r[wKey] : r.w) || 0;
-      const pct = Math.round(100 * wv / maxV);
-      const name = entityLink(looksLikeWeb(r.id) && !xHandle(lab) ? (r.id || lab) : lab);
-      return `<div class="row">
-        <div>${name}</div>
-        <div class="bartrack"><div class="barfill" style="width:${pct}%;background:${color||"var(--accent)"}"></div></div>
-        <div class="w">${wv.toFixed(3)}</div>
-      </div>`;
-    }).join("")}</div>`;
+    el.innerHTML = `<div class="hbar-empty">Aucune variable retenue sur ce facteur (poids CP nuls ou sous seuil).</div>`;
     return;
   }
-  const labels = slice.map(r => r[labelKey] || r.id).reverse();
-  const yvals = vals.slice().reverse();
-  Plotly.newPlot(elId, [{
-    type:"bar", orientation:"h", y:labels, x:yvals, marker:{color},
-    hovertemplate:"%{y}<br>poids %{x:.4f}<extra></extra>"
-  }], {
-    margin:{t:8,r:16,b:36,l:120}, paper_bgcolor:"#fff", plot_bgcolor:"#fff",
-    xaxis:{title:"poids CP", rangemode:"tozero"},
-    yaxis:{tickfont:{size:11}},
-    height: Math.max(320, 28*labels.length + 60)
-  }, {responsive:true, displayModeBar:false});
+  const vals = slice.map(r => Number(r[wKey] != null ? r[wKey] : r.w) || 0);
+  const maxV = Math.max(...vals, 1e-9);
+  // HTML bars : labels longs (n-grammes) + @ / URLs — évite overflow Plotly hors grille
+  el.style.height = "auto";
+  el.innerHTML = `<div class="hbar-html">${slice.map(r => {
+    const lab = r[labelKey] || r.id;
+    const wv = Number(r[wKey] != null ? r[wKey] : r.w) || 0;
+    const pct = Math.round(100 * wv / maxV);
+    const name = entityLink(looksLikeWeb(r.id) && !xHandle(lab) ? (r.id || lab) : lab);
+    return `<div class="row">
+      <div title="${esc(String(lab||""))}">${name}</div>
+      <div class="bartrack"><div class="barfill" style="width:${pct}%;background:${color||"var(--accent)"}"></div></div>
+      <div class="w">${wv.toFixed(3)}</div>
+    </div>`;
+  }).join("")}</div>`;
 }
 
 function pca2d(rows){
@@ -2075,11 +2073,16 @@ function paintMod(grain, key){
     hbarPlot(`cusers-${dk}-c${c.id}`, c.users, col);
     hbarPlot(`cmid-${dk}-c${c.id}`, c.mid, col);
     const wrap2 = document.getElementById(`cmid2wrap-${dk}-c${c.id}`);
+    const whoGraphs = document.querySelector(`#cwho-${dk}-c${c.id} .comp-graphs`);
     if (wrap2) {
       if (c.mid2 && c.mid2.length) {
         wrap2.hidden = false;
+        if (whoGraphs) whoGraphs.classList.add("has-mid2");
         hbarPlot(`cmid2-${dk}-c${c.id}`, c.mid2, COLORS[(i+1)%COLORS.length]);
-      } else wrap2.hidden = true;
+      } else {
+        wrap2.hidden = true;
+        if (whoGraphs) whoGraphs.classList.remove("has-mid2");
+      }
     }
     const behBox = document.getElementById(`cbeh-${dk}-c${c.id}`);
     if (behBox) behBox.innerHTML = behaviorTopsPanel(c.behavior_tops);
@@ -2266,8 +2269,16 @@ a.x-link:hover, [data-x-user]:hover, a.web-link:hover { color:var(--accent) !imp
 a.web-link { font-weight:600; word-break:break-all; }
 .hbar-html { display:flex; flex-direction:column; gap:5px; padding:4px 2px 8px; max-height:480px; overflow:auto; }
 .hbar-html .row {
-  display:grid; grid-template-columns:minmax(110px,160px) 1fr 52px; gap:8px; align-items:center;
+  display:grid; grid-template-columns:minmax(140px,42%) 1fr 52px; gap:8px; align-items:center;
   font-size:12.5px;
+}
+.hbar-html .row > div:first-child {
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
+}
+.hbar-empty {
+  display:flex; align-items:center; justify-content:center; min-height:120px;
+  padding:16px; color:var(--muted); font-size:13px; text-align:center;
+  background:var(--soft); border-radius:10px; border:1px dashed var(--line);
 }
 .hbar-html .bartrack { background:#edf2f5; border-radius:99px; height:8px; overflow:hidden; }
 .hbar-html .barfill { height:100%; border-radius:99px; background:var(--accent); }
@@ -2333,9 +2344,11 @@ table.actor-metrics .excl-tag {
 .comp-brief-cols .rk { flex:0 0 1.2em; font-weight:700; color:var(--muted); }
 .comp-brief-cols .w { margin-left:auto; font-variant-numeric:tabular-nums; color:var(--muted); font-size:12px; }
 .comp-graphs { display:grid; grid-template-columns:1fr; gap:12px; }
+.comp-graphs > div { min-width:0; overflow:hidden; }
 .comp-graphs.who-first .plot-time { order:3; }
 @media (min-width:900px){
   .comp-graphs { grid-template-columns:1fr 1fr; }
+  .comp-graphs.has-mid2 > div:nth-child(3) { grid-column:1 / -1; }
   .comp-graphs .plot-time { grid-column:1 / -1; }
 }
 details.comp-fold { border:1px solid var(--line); border-radius:12px; margin:12px 0; padding:0; background:#fff; }

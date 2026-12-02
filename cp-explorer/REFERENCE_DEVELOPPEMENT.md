@@ -213,6 +213,7 @@ Couplage : seulement avec `--with-coupled`.
 
 ## Historique
 
+- 2026-12-02 — Couplés : alignement de signe A↔A2 avant moyenne (évite rang à acteurs nuls) ; UI A×B sans overflow Plotly ; `repair_coupled_A.py`.
 - 2026-12-02 — Composantes C1…CR triées par |λ| Kruskal décroissant (ALS ne garantit pas l’ordre).
 - 2026-12-02 — UI axes alt. : graphiques = facteurs CP A×B×C (plus de faux « Acteurs/Temps ») — `has_users` / `has_time` / `mode0_label` / `mode2_label`.
 - 2026-12-02 — Couplés à bras n-gramme : toujours `ubigram_orig` / `utrigram_orig` (hors RT) — A (`coupled_ubigram_uurlt`) et `coupled_uut_ubigram` inclus.

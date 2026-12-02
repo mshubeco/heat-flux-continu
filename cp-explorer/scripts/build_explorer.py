@@ -1874,6 +1874,9 @@ def sparse_coupled_als(t1, t2, rank, n_iter, seed=0):
         # user partagé : moyenne des deux MTTKRP
         A1 = _mttkrp(i1c, j1c, k1c, v1c, B, C, I) @ _gram_inv(B, C)
         A2 = _mttkrp(i2c, j2c, k2c, v2c, D, E, I) @ _gram_inv(D, E)
+        for r in range(rank):
+            if float(np.dot(A1[:, r], A2[:, r])) < 0:
+                A2[:, r] *= -1
         A = 0.5 * (A1 + A2)
         A, _ = _normalize_cols(A)
         B = _mttkrp_mode2(i1c, j1c, k1c, v1c, A, C, J1) @ _gram_inv(A, C)

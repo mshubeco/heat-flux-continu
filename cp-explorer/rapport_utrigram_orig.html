@@ -54,8 +54,16 @@ a.x-link:hover, [data-x-user]:hover, a.web-link:hover { color:var(--accent) !imp
 a.web-link { font-weight:600; word-break:break-all; }
 .hbar-html { display:flex; flex-direction:column; gap:5px; padding:4px 2px 8px; max-height:480px; overflow:auto; }
 .hbar-html .row {
-  display:grid; grid-template-columns:minmax(110px,160px) 1fr 52px; gap:8px; align-items:center;
+  display:grid; grid-template-columns:minmax(140px,42%) 1fr 52px; gap:8px; align-items:center;
   font-size:12.5px;
+}
+.hbar-html .row > div:first-child {
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
+}
+.hbar-empty {
+  display:flex; align-items:center; justify-content:center; min-height:120px;
+  padding:16px; color:var(--muted); font-size:13px; text-align:center;
+  background:var(--soft); border-radius:10px; border:1px dashed var(--line);
 }
 .hbar-html .bartrack { background:#edf2f5; border-radius:99px; height:8px; overflow:hidden; }
 .hbar-html .barfill { height:100%; border-radius:99px; background:var(--accent); }
@@ -121,9 +129,11 @@ table.actor-metrics .excl-tag {
 .comp-brief-cols .rk { flex:0 0 1.2em; font-weight:700; color:var(--muted); }
 .comp-brief-cols .w { margin-left:auto; font-variant-numeric:tabular-nums; color:var(--muted); font-size:12px; }
 .comp-graphs { display:grid; grid-template-columns:1fr; gap:12px; }
+.comp-graphs > div { min-width:0; overflow:hidden; }
 .comp-graphs.who-first .plot-time { order:3; }
 @media (min-width:900px){
   .comp-graphs { grid-template-columns:1fr 1fr; }
+  .comp-graphs.has-mid2 > div:nth-child(3) { grid-column:1 / -1; }
   .comp-graphs .plot-time { grid-column:1 / -1; }
 }
 details.comp-fold { border:1px solid var(--line); border-radius:12px; margin:12px 0; padding:0; background:#fff; }

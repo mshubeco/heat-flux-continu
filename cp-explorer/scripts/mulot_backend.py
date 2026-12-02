@@ -380,8 +380,12 @@ def run_mulot_coupled_als(
     A = _explicit_to_matrix(pd.read_csv(work / f"{prefix}_t1_{d10}_explicit.csv"), common, rank)
     B = _explicit_to_matrix(pd.read_csv(work / f"{prefix}_t1_{d11}_explicit.csv"), list(b1), rank)
     C = _explicit_to_matrix(pd.read_csv(work / f"{prefix}_t1_{d12}_explicit.csv"), list(c1), rank)
-    # USER partagé : moyenne des deux bras si les deux existent
+    # USER partagé : moyenne des deux bras — aligner le signe par rang
+    # (sinon A ≈ −A2 ⇒ moyenne nulle et « 0 acteurs » alors que B/C ont du signal)
     A2 = _explicit_to_matrix(pd.read_csv(work / f"{prefix}_t2_{d20}_explicit.csv"), common, rank)
+    for r in range(rank):
+        if float(np.dot(A[:, r], A2[:, r])) < 0:
+            A2[:, r] *= -1
     A = 0.5 * (A + A2)
     D = _explicit_to_matrix(pd.read_csv(work / f"{prefix}_t2_{d21}_explicit.csv"), list(b2), rank)
     E = _explicit_to_matrix(pd.read_csv(work / f"{prefix}_t2_{d22}_explicit.csv"), list(c2), rank)
