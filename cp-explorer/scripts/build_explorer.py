@@ -5033,11 +5033,18 @@ def remulot_existing_run(
 
     data = json.loads(payload_path.read_text(encoding="utf-8"))
     old_mods = list(data.get("modalities") or [])
-    order = [m["key"] for m in old_mods]
+    full_order = [m["key"] for m in old_mods]
+    order = list(full_order)
     if keys:
         want = set(keys)
-        order = [k for k in order if k in want]
-    log(f"Remulot[{backend}] {out_dir.name} · R={rank} · iters={n_iter} · {len(order)} modalités")
+        order = [k for k in full_order if k in want]
+        missing = sorted(want - set(full_order))
+        # autoriser le recalcul de clés absentes du payload si tensor/paire connus
+        for k in missing:
+            if k in ALL_COUPLED_MAP or k in _TENSOR_COLS:
+                order.append(k)
+                full_order.append(k)
+    log(f"Remulot[{backend}] {out_dir.name} · R={rank} · iters={n_iter} · {len(order)} à recalculer / {len(full_order)} modalités")
 
     pool = pd.read_csv(pool_path, dtype={"user_id": str})
     pool_ids = set(pool["user_id"].astype(str))
@@ -5220,7 +5227,8 @@ def remulot_existing_run(
         except Exception as e:
             log(f"  FAIL {key}: {e}")
 
-    data["modalities"] = [by_key[k] for k in order if k in by_key]
+    # Préserver toutes les modalités : ne remplacer que celles recalculées
+    data["modalities"] = [by_key[k] for k in full_order if k in by_key]
     if data.get("meta"):
         data["meta"]["algo"] = (
             "MuLOT ALS/CoupledALS (Gillet et al. · https://github.com/AnnabelleGillet/MuLOT) · log1p"
