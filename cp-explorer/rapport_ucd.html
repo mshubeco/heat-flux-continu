@@ -72,6 +72,11 @@ a.web-link { font-weight:600; word-break:break-all; }
   font:650 12px/1 "Segoe UI",system-ui,sans-serif; padding:7px 12px; border-radius:999px; cursor:pointer;
 }
 .subtab.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.subtab .pct { margin-left:4px; font-weight:600; opacity:.85; font-variant-numeric:tabular-nums; }
+.comp-signal {
+  font:650 12px/1 "Segoe UI",system-ui,sans-serif; color:var(--accent);
+  background:#e8f6f5; border:1px solid #c5e4e1; border-radius:999px; padding:4px 10px;
+}
 .subpanel[hidden] { display:none !important; }
 .comp-diag { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
 .comp-brief {
@@ -371,19 +376,26 @@ else {
 
   const tabs = document.getElementById("compTabs");
   const compsRoot = document.getElementById("comps");
-  tabs.innerHTML = m.components.map((c,i)=>
-    `<button type="button" class="subtab${i===0?" on":""}" data-c="${c.id}">C${c.id}</button>`
-  ).join("");
+  tabs.innerHTML = m.components.map((c,i)=>{
+    const pct = (c.signal_pct ?? c.metrics?.signal_pct);
+    const pctLab = (pct!=null && !Number.isNaN(Number(pct)))
+      ? ` <span class="pct">${Math.round(Number(pct)*10)/10}%</span>` : "";
+    return `<button type="button" class="subtab${i===0?" on":""}" data-c="${c.id}">C${c.id}${pctLab}</button>`;
+  }).join("");
   compsRoot.innerHTML = m.components.map((c,i)=>{
     const col = COLORS[i%COLORS.length];
     const met = c.metrics||{};
     const midLab = m.mid_label||"Objets";
     const topA = (c.users||[]).slice(0,5).map((x,j)=>`<li><span class="rk">${j+1}</span>${xLink(x.label)}<span class="w">${Number(x.w||0).toFixed(3)}</span></li>`).join("")||"<li>—</li>";
     const topM = (c.mid||[]).slice(0,5).map((x,j)=>`<li><span class="rk">${j+1}</span>${entityLink(x.label)}<span class="w">${Number(x.w||0).toFixed(3)}</span></li>`).join("")||"<li>—</li>";
+    const pct = (c.signal_pct ?? met.signal_pct);
+    const pctChip = (pct!=null && !Number.isNaN(Number(pct)))
+      ? `<span class="comp-signal">${Math.round(Number(pct)*10)/10}% du signal</span>` : "";
     return `<div class="subpanel" data-c="${c.id}" ${i? "hidden":""}>
       <div class="comp-brief">
         <div class="comp-brief-kpis">
           <span class="chip" style="background:${col};color:#fff">C${c.id}</span>
+          ${pctChip}
           ${c.label?`<span class="chip">${esc(c.label)}</span>`:""}
           <span class="chip">Pic <b>${esc(met.peak||"—")}</b></span>
           <span class="chip">Gini users <b>${met.gini_users??"—"}</b></span>

@@ -34,6 +34,13 @@ except ImportError as e:  # pragma: no cover
     raise SystemExit("Installer simplemma : py -3.13 -m pip install simplemma") from e
 
 ROOT = Path(__file__).resolve().parent
+from mulot_backend import (  # noqa: E402
+    mulot_available,
+    run_mulot_coupled_als,
+    run_mulot_cp_als,
+    signal_pct_from_lambdas,
+)
+
 DEFAULT_CSV = Path(
     r"C:\Users\th8992be\Desktop\HEAT\01_corpus\exports_github"
     r"\canicule_20260520_20260629\corpus_canicule_20260520_20260629.csv"
@@ -2597,6 +2604,7 @@ def build_modality_payload(
     bios: dict[str, str] | None = None,
     user_mids: dict[str, Counter] | None = None,
     top_users: int = 40,
+    lambdas=None,
 ):
     A, B, C = align_sign(A), align_sign(B), align_sign(C)
     if D is not None:
@@ -2604,6 +2612,22 @@ def build_modality_payload(
     if E is not None:
         E = align_sign(E)
     rank = A.shape[1]
+    if lambdas is None:
+        # Fallback si pas de λ Kruskal : masse |A|×|B|×|C| (proxy signal)
+        lam = np.array(
+            [
+                float(np.linalg.norm(A[:, r]) * np.linalg.norm(B[:, r]) * np.linalg.norm(C[:, r]))
+                for r in range(rank)
+            ],
+            dtype=float,
+        )
+    else:
+        lam = np.asarray(lambdas, dtype=float)
+        if lam.size < rank:
+            lam = np.pad(lam, (0, rank - lam.size))
+        elif lam.size > rank:
+            lam = lam[:rank]
+    signal_pcts = signal_pct_from_lambdas(lam)
     meta = modality_meta_for(time_bin)[key]
     components = []
     labels = []
@@ -2763,6 +2787,8 @@ def build_modality_payload(
             {
                 "id": r + 1,
                 "label": lab,
+                "lambda": round(float(lam[r]), 6),
+                "signal_pct": signal_pcts[r],
                 "metrics": {
                     "peak": peak,
                     "gini_users": round(gini([u["w"] for u in users]), 3),
@@ -2772,6 +2798,8 @@ def build_modality_payload(
                     "classes": dict(classes),
                     "n_actors_same_magnitude": behavior_tops["n_actors"],
                     "magnitude_threshold": behavior_tops["magnitude_threshold"],
+                    "signal_pct": signal_pcts[r],
+                    "lambda": round(float(lam[r]), 6),
                 },
                 "users": users,
                 "behavior_tops": behavior_tops,
@@ -2796,6 +2824,8 @@ def build_modality_payload(
         "n_tbin": len(day_ids),
         "err_nnz": err_nnz,
         "labels": labels,
+        "lambdas": [round(float(x), 6) for x in lam],
+        "signal_pct": signal_pcts,
     }
     agg = aggregate_modality(
         key=key,
@@ -3404,18 +3434,34 @@ def run(args: argparse.Namespace) -> None:
         ("umed_orig", ("user_id", "media_type", "tbin")),
         ("umedurl_orig", ("user_id", "media_url", "tbin")),
     ]
+    backend = getattr(args, "backend", "mulot")
+    if backend == "mulot" and not mulot_available():
+        log("MuLOT indisponible (java/scala-cli) → fallback Python sparse CP")
+        backend = "python"
+    mulot_lib = out / "lib"
     for key, cols in specs:
         df = tensors.get(key)
         if df is None or df.empty or df["user_id"].nunique() < 20:
             log(f"  skip {key}: trop vide")
             continue
-        log(f"CP-ALS {key} R={rank} · bin={time_bin}")
+        log(f"CP-ALS[{backend}] {key} R={rank} · bin={time_bin}")
         enc = encode_triples(df, cols)
         encoded[key] = enc
         ii, jj, kk, vv, a_ids, b_ids, c_ids = enc
-        A, B, C, lam = sparse_cp_als(
-            ii, jj, kk, vv, (len(a_ids), len(b_ids), len(c_ids)), rank, n_iter, seed=42
-        )
+        if backend == "mulot":
+            A, B, C, lam = run_mulot_cp_als(
+                ii, jj, kk, vv, a_ids, b_ids, c_ids,
+                rank=rank,
+                n_iter=n_iter,
+                work_dir=out / "_mulot" / key,
+                dim_names=("user", "mid", "tbin"),
+                prefix=key,
+                lib_dir=mulot_lib,
+            )
+        else:
+            A, B, C, lam = sparse_cp_als(
+                ii, jj, kk, vv, (len(a_ids), len(b_ids), len(c_ids)), rank, n_iter, seed=42
+            )
         pred = np.sum(A[ii] * B[jj] * C[kk] * lam, axis=1)
         err = float(np.linalg.norm(vv - pred) / (np.linalg.norm(vv) + 1e-12))
         fac_dir = out / key
@@ -3423,6 +3469,9 @@ def run(args: argparse.Namespace) -> None:
         pd.DataFrame(
             [{"entity": a_ids[i], "rank": r, "value": float(A[i, r])} for i in range(len(a_ids)) for r in range(rank)]
         ).to_csv(fac_dir / "user_explicit.csv", index=False)
+        pd.DataFrame(
+            [{"rank": r, "lambda": float(lam[r])} for r in range(rank)]
+        ).to_csv(fac_dir / "lambdas.csv", index=False)
         # Réseau : co-objets du mode 3 (cibles RT / n-grammes), pas les jours de création
         if key in {"ucdrt", "ucdng"}:
             umids = user_mid_index(df, cols[0], cols[2])
@@ -3443,6 +3492,7 @@ def run(args: argparse.Namespace) -> None:
                 profiles=profiles,
                 bios=bios,
                 user_mids=umids,
+                lambdas=lam,
             )
         )
 
@@ -3465,9 +3515,22 @@ def run(args: argparse.Namespace) -> None:
         if k1 not in encoded or k2 not in encoded:
             log(f"  skip {coup_key}: tenseurs manquants ({k1}/{k2})")
             continue
-        log(f"CoupledALS {k1}×{k2} R={rank}")
+        log(f"CoupledALS[{backend}] {k1}×{k2} R={rank}")
         try:
-            coup = sparse_coupled_als(encoded[k1], encoded[k2], rank, n_iter, seed=seed)
+            if backend == "mulot":
+                coup = run_mulot_coupled_als(
+                    encoded[k1], encoded[k2],
+                    rank=rank,
+                    n_iter=n_iter,
+                    work_dir=out / "_mulot" / coup_key,
+                    dims1=("user", "mid1", "tbin1"),
+                    dims2=("user", "mid2", "tbin2"),
+                    prefix=coup_key,
+                    lib_dir=mulot_lib,
+                )
+            else:
+                coup = sparse_coupled_als(encoded[k1], encoded[k2], rank, n_iter, seed=seed)
+                coup["lambdas"] = None
             df1 = tensors.get(k1)
             mid_col = [c for c in (df1.columns if df1 is not None else []) if c not in {"user_id", "tbin", "val"}]
             umids = user_mid_index(df1, "user_id", mid_col[0]) if df1 is not None and mid_col else None
@@ -3490,6 +3553,7 @@ def run(args: argparse.Namespace) -> None:
                     profiles=profiles,
                     bios=bios,
                     user_mids=umids,
+                    lambdas=coup.get("lambdas"),
                 )
             )
         except Exception as e:
@@ -3500,9 +3564,22 @@ def run(args: argparse.Namespace) -> None:
         for coup_key, mid_key in (("coupled_uut_uurlt", "uurlt"), ("coupled_uut_ubigram", "ubigram")):
             if "uut" not in encoded or mid_key not in encoded:
                 continue
-            log(f"CoupledALS uut×{mid_key} R={rank}")
+            log(f"CoupledALS[{backend}] uut×{mid_key} R={rank}")
             try:
-                coup = sparse_coupled_als(encoded[mid_key], encoded["uut"], rank, n_iter, seed=7)
+                if backend == "mulot":
+                    coup = run_mulot_coupled_als(
+                        encoded[mid_key], encoded["uut"],
+                        rank=rank,
+                        n_iter=n_iter,
+                        work_dir=out / "_mulot" / coup_key,
+                        dims1=("user", "mid1", "tbin1"),
+                        dims2=("user", "mid2", "tbin2"),
+                        prefix=coup_key,
+                        lib_dir=mulot_lib,
+                    )
+                else:
+                    coup = sparse_coupled_als(encoded[mid_key], encoded["uut"], rank, n_iter, seed=7)
+                    coup["lambdas"] = None
                 df1 = tensors.get(mid_key)
                 mid_col = [c for c in (df1.columns if df1 is not None else []) if c not in {"user_id", "tbin", "val"}]
                 umids = user_mid_index(df1, "user_id", mid_col[0]) if df1 is not None and mid_col else None
@@ -3525,6 +3602,7 @@ def run(args: argparse.Namespace) -> None:
                         profiles=profiles,
                         bios=bios,
                         user_mids=umids,
+                        lambdas=coup.get("lambdas"),
                     )
                 )
             except Exception as e:
@@ -3548,8 +3626,13 @@ def run(args: argparse.Namespace) -> None:
             "n_pool": len(pool),
             "rank": rank,
             "lemma": "simplemma + colonne language (fallback fr)",
-            "algo": "CP-ALS sparse · log1p + CoupledALS (co-RT × n-grammes hors RT)"
+            "algo": (
+                "MuLOT ALS/CoupledALS (Gillet et al.) · log1p"
+                if backend == "mulot"
+                else "CP-ALS sparse Python · log1p + CoupledALS"
+            )
             + (" + CoupledALS RT-cible" if args.with_coupled else ""),
+            "backend": backend,
             "csv": str(csv_path),
         },
         "modalities": modalities,
@@ -3780,8 +3863,13 @@ _TENSOR_COLS = {
     "uht_orig": ("user_id", "hashtag", "tbin"),
     "ucort": ("user_id", "status_id", "tbin"),
     "ucd": ("user_id", "creation_bin", "tbin"),
+    "ucdrt": ("user_id", "creation_bin", "retweeted_user_id"),
+    "ucdng": ("user_id", "creation_bin", "ngram"),
     "ubio": ("user_id", "bio_ngram", "tbin"),
+    "ubio_ht": ("user_id", "bio_hashtag", "tbin"),
+    "uname": ("user_id", "name_token", "tbin"),
     "umed_orig": ("user_id", "media_type", "tbin"),
+    "umedurl_orig": ("user_id", "media_url", "tbin"),
 }
 
 # Couplés A–G (+ manquants) à injecter dans un run existant
@@ -3794,6 +3882,18 @@ HIERARCHY_COUPLED = [
     ("coupled_uurlt_ucort", "uurlt", "ucort", 21),
     ("coupled_uht_umed_orig", "uht", "umed_orig", 22),
 ]
+
+# Tous les couplés connus (remulot / build)
+ALL_COUPLED_PAIRS = HIERARCHY_COUPLED + [
+    ("coupled_cort_utrigram_orig", "utrigram_orig", "ucort", 12),
+    ("coupled_ucd_uut", "ucd", "uut", 13),
+    ("coupled_ucd_ucort", "ucd", "ucort", 14),
+    ("coupled_ubio_ucort", "ubio", "ucort", 15),
+    ("coupled_umed_ucort", "umed_orig", "ucort", 16),
+    ("coupled_uut_uurlt", "uurlt", "uut", 7),
+    ("coupled_uut_ubigram", "ubigram", "uut", 8),
+]
+ALL_COUPLED_MAP = {ck: (k1, k2, seed) for ck, k1, k2, seed in ALL_COUPLED_PAIRS}
 
 
 def add_hierarchy_coupled(
@@ -3877,9 +3977,22 @@ def add_hierarchy_coupled(
         if k1 not in encoded or k2 not in encoded:
             log(f"  skip {coup_key}: tenseurs manquants ({k1}/{k2})")
             continue
-        log(f"CoupledALS {coup_key} ({k1}∥{k2}) R={rank}")
+        log(f"CoupledALS[mulot] {coup_key} ({k1}∥{k2}) R={rank}")
         try:
-            coup = sparse_coupled_als(encoded[k1], encoded[k2], rank, n_iter, seed=seed)
+            if mulot_available():
+                coup = run_mulot_coupled_als(
+                    encoded[k1], encoded[k2],
+                    rank=rank,
+                    n_iter=n_iter,
+                    work_dir=out_dir / "_mulot" / coup_key,
+                    dims1=("user", "mid1", "tbin1"),
+                    dims2=("user", "mid2", "tbin2"),
+                    prefix=coup_key,
+                    lib_dir=out_dir / "lib",
+                )
+            else:
+                coup = sparse_coupled_als(encoded[k1], encoded[k2], rank, n_iter, seed=seed)
+                coup["lambdas"] = None
             df1 = tensors_df.get(k1)
             mid_col = [c for c in (df1.columns if df1 is not None else []) if c not in {"user_id", "tbin", "val"}]
             umids = user_mid_index(df1, "user_id", mid_col[0]) if df1 is not None and mid_col else None
@@ -3901,6 +4014,7 @@ def add_hierarchy_coupled(
                 profiles=profiles,
                 bios=bios,
                 user_mids=umids,
+                lambdas=coup.get("lambdas"),
             )
             new_mods.append(mod)
             top = ((mod.get("aggregate") or {}).get("top_actors") or [{}])[0].get("label", "—")
@@ -3937,8 +4051,11 @@ def add_hierarchy_coupled(
     data["modalities"] = simples + coupled_hier + coupled_rest
     if data.get("meta"):
         data["meta"]["algo"] = (
-            "CP-ALS sparse · log1p + CoupledALS (hiérarchie A–G USER×temps)"
+            "MuLOT ALS/CoupledALS (Gillet et al.) · log1p + hiérarchie A–G"
+            if mulot_available()
+            else "CP-ALS sparse · log1p + CoupledALS (hiérarchie A–G USER×temps)"
         )
+        data["meta"]["backend"] = "mulot" if mulot_available() else "python"
 
     payload_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     # Préserver HEAT_CP_HOUR s’il existe
@@ -3967,6 +4084,257 @@ def add_hierarchy_coupled(
     log(f"Hierarchy coupled OK → +{len(new_mods)} modalités dans {out_dir}")
 
 
+def remulot_existing_run(
+    out_dir: Path,
+    *,
+    csv_path: Path | None = None,
+    phase: str = "P1",
+    rank: int | None = None,
+    n_iter: int | None = None,
+    backend: str = "mulot",
+    keys: list[str] | None = None,
+) -> None:
+    """Recalcule toutes les décompositions d’un run via MuLOT (tensor_*.csv → payload)."""
+    out_dir = Path(out_dir)
+    payload_path = out_dir / "payload.json"
+    pool_path = out_dir / "user_pool.csv"
+    cfg_path = out_dir / "pipeline_config.json"
+    if not payload_path.is_file() or not pool_path.is_file():
+        raise SystemExit(f"Run incomplet dans {out_dir}")
+    if backend == "mulot" and not mulot_available():
+        raise SystemExit("MuLOT indisponible (JDK + scala-cli requis).")
+
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.is_file() else {}
+    csv_path = Path(csv_path or cfg.get("csv") or DEFAULT_CSV)
+    phase = str(cfg.get("phase") or phase)
+    t0, t1, window_label = PHASES[phase]
+    time_bin = str(cfg.get("time_bin") or "day")
+    rank = int(rank if rank is not None else cfg.get("rank") or 5)
+    n_iter = int(n_iter if n_iter is not None else cfg.get("iters") or 35)
+
+    data = json.loads(payload_path.read_text(encoding="utf-8"))
+    old_mods = list(data.get("modalities") or [])
+    order = [m["key"] for m in old_mods]
+    if keys:
+        want = set(keys)
+        order = [k for k in order if k in want]
+    log(f"Remulot[{backend}] {out_dir.name} · R={rank} · iters={n_iter} · {len(order)} modalités")
+
+    pool = pd.read_csv(pool_path, dtype={"user_id": str})
+    pool_ids = set(pool["user_id"].astype(str))
+    sn = {str(u): str(s) for u, s in zip(pool["user_id"], pool["screen_name"])}
+    bios = load_bios_for_pool(pool, bio_csv=DEFAULT_BIO_CSV, scrape=False)
+    tweet_author: dict[str, str] = {}
+    log("Remulot — auteurs RT / screen_names…")
+    for chunk in pd.read_csv(
+        csv_path, usecols=["tweet_id", "user_id", "user_screen_name"], chunksize=250_000, low_memory=False
+    ):
+        for tid, uid, sname in zip(chunk["tweet_id"], chunk["user_id"], chunk["user_screen_name"]):
+            t, u = _id_str(tid), _id_str(uid)
+            if t and u:
+                tweet_author[t] = u
+            if u and pd.notna(sname):
+                sn.setdefault(u, str(sname).strip().lstrip("@"))
+    log("Remulot — profils comportements…")
+    profiles = collect_user_behaviors(
+        csv_path, t0=t0, t1=t1, pool_ids=pool_ids, tweet_author=tweet_author
+    )
+    for uid, bio in bios.items():
+        if uid in profiles:
+            profiles[uid]["bio"] = bio
+
+    # Encoder tous les tenseurs utiles
+    need_simple = sorted({k for k in order if not k.startswith("coupled")})
+    for ck in order:
+        if ck.startswith("coupled") and ck in ALL_COUPLED_MAP:
+            k1, k2, _ = ALL_COUPLED_MAP[ck]
+            need_simple.extend([k1, k2])
+    need_simple = sorted(set(need_simple))
+
+    encoded: dict = {}
+    tensors_df: dict = {}
+    for key in need_simple:
+        path = out_dir / f"tensor_{key}.csv"
+        cols = _TENSOR_COLS.get(key)
+        if not path.is_file() or not cols:
+            log(f"  skip encode {key}: CSV/cols manquants")
+            continue
+        df = pd.read_csv(path, low_memory=False)
+        if key == "ucort" and "status_id" in df.columns:
+            for tid in df["status_id"].astype(str).unique():
+                au = tweet_author.get(str(tid), "")
+                if au:
+                    sn[f"author_of:{tid}"] = sn.get(au, au)
+        tensors_df[key] = df
+        encoded[key] = encode_triples(df, cols)
+        log(f"  encode {key}: nnz={len(df):,}")
+
+    mulot_lib = out_dir / "lib"
+    by_key: dict[str, dict] = {m["key"]: m for m in old_mods}
+
+    for key in order:
+        if key.startswith("coupled"):
+            pair = ALL_COUPLED_MAP.get(key)
+            if not pair:
+                log(f"  skip {key}: paire inconnue")
+                continue
+            k1, k2, seed = pair
+            if k1 not in encoded or k2 not in encoded:
+                log(f"  skip {key}: tenseurs {k1}/{k2} manquants")
+                continue
+            log(f"CoupledALS[{backend}] {key} ({k1}∥{k2})")
+            try:
+                if backend == "mulot":
+                    coup = run_mulot_coupled_als(
+                        encoded[k1], encoded[k2],
+                        rank=rank,
+                        n_iter=n_iter,
+                        work_dir=out_dir / "_mulot" / key,
+                        dims1=("user", "mid1", "tbin1"),
+                        dims2=("user", "mid2", "tbin2"),
+                        prefix=key,
+                        lib_dir=mulot_lib,
+                    )
+                else:
+                    coup = sparse_coupled_als(encoded[k1], encoded[k2], rank, n_iter, seed=seed)
+                    coup["lambdas"] = None
+                df1 = tensors_df.get(k1)
+                mid_col = [
+                    c for c in (df1.columns if df1 is not None else [])
+                    if c not in {"user_id", "tbin", "val"}
+                ]
+                umids = (
+                    user_mid_index(df1, "user_id", mid_col[0])
+                    if df1 is not None and mid_col else None
+                )
+                by_key[key] = build_modality_payload(
+                    key=key,
+                    user_ids=list(coup["users"]),
+                    A=coup["A"],
+                    mid_ids=list(coup["mid1"]),
+                    B=coup["B"],
+                    day_ids=list(coup["day1"]),
+                    C=coup["C"],
+                    sn=sn,
+                    mid2_ids=list(coup["mid2"]),
+                    D=coup["D"],
+                    day2_ids=list(coup["day2"]),
+                    E=coup["E"],
+                    err_nnz=None,
+                    time_bin=time_bin,
+                    profiles=profiles,
+                    bios=bios,
+                    user_mids=umids,
+                    lambdas=coup.get("lambdas"),
+                )
+                top = ((by_key[key].get("aggregate") or {}).get("top_actors") or [{}])[0].get("label", "—")
+                pct = (by_key[key].get("stats") or {}).get("signal_pct")
+                log(f"  OK {key} · top={top} · signal%={pct}")
+            except Exception as e:
+                log(f"  FAIL {key}: {e}")
+            continue
+
+        # Simple CP
+        if key not in encoded:
+            log(f"  skip {key}: non encodé")
+            continue
+        cols = _TENSOR_COLS[key]
+        df = tensors_df[key]
+        ii, jj, kk, vv, a_ids, b_ids, c_ids = encoded[key]
+        log(f"CP-ALS[{backend}] {key}")
+        try:
+            if backend == "mulot":
+                A, B, C, lam = run_mulot_cp_als(
+                    ii, jj, kk, vv, a_ids, b_ids, c_ids,
+                    rank=rank,
+                    n_iter=n_iter,
+                    work_dir=out_dir / "_mulot" / key,
+                    dim_names=("user", "mid", "tbin"),
+                    prefix=key,
+                    lib_dir=mulot_lib,
+                )
+            else:
+                A, B, C, lam = sparse_cp_als(
+                    ii, jj, kk, vv, (len(a_ids), len(b_ids), len(c_ids)), rank, n_iter, seed=42
+                )
+            pred = np.sum(A[ii] * B[jj] * C[kk] * lam, axis=1)
+            err = float(np.linalg.norm(vv - pred) / (np.linalg.norm(vv) + 1e-12))
+            fac_dir = out_dir / key
+            fac_dir.mkdir(exist_ok=True)
+            pd.DataFrame(
+                [
+                    {"entity": a_ids[i], "rank": r, "value": float(A[i, r])}
+                    for i in range(len(a_ids))
+                    for r in range(rank)
+                ]
+            ).to_csv(fac_dir / "user_explicit.csv", index=False)
+            pd.DataFrame(
+                [{"rank": r, "lambda": float(lam[r])} for r in range(rank)]
+            ).to_csv(fac_dir / "lambdas.csv", index=False)
+            if key in {"ucdrt", "ucdng"}:
+                umids = user_mid_index(df, cols[0], cols[2])
+            else:
+                umids = user_mid_index(df, cols[0], cols[1])
+            by_key[key] = build_modality_payload(
+                key=key,
+                user_ids=a_ids,
+                A=A,
+                mid_ids=b_ids,
+                B=B,
+                day_ids=c_ids,
+                C=C,
+                sn=sn,
+                err_nnz=round(err, 4),
+                time_bin=time_bin,
+                profiles=profiles,
+                bios=bios,
+                user_mids=umids,
+                lambdas=lam,
+            )
+            top = ((by_key[key].get("aggregate") or {}).get("top_actors") or [{}])[0].get("label", "—")
+            pct = (by_key[key].get("stats") or {}).get("signal_pct")
+            log(f"  OK {key} · err={err:.4f} · top={top} · signal%={pct}")
+        except Exception as e:
+            log(f"  FAIL {key}: {e}")
+
+    data["modalities"] = [by_key[k] for k in order if k in by_key]
+    if data.get("meta"):
+        data["meta"]["algo"] = (
+            "MuLOT ALS/CoupledALS (Gillet et al. · https://github.com/AnnabelleGillet/MuLOT) · log1p"
+            if backend == "mulot"
+            else "CP-ALS sparse Python · log1p"
+        )
+        data["meta"]["backend"] = backend
+        data["meta"]["window"] = data["meta"].get("window") or window_label
+        data["meta"]["rank"] = rank
+
+    payload_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    hour_blob = ""
+    data_js = out_dir / "data.js"
+    if data_js.is_file():
+        txt = data_js.read_text(encoding="utf-8")
+        if "window.HEAT_CP_HOUR" in txt:
+            hour_blob = "\n" + txt[txt.index("window.HEAT_CP_HOUR") :]
+    data_js.write_text(
+        "window.HEAT_CP = " + json.dumps(data, ensure_ascii=False) + ";" + hour_blob,
+        encoding="utf-8",
+    )
+    cfg["rank"] = rank
+    cfg["iters"] = n_iter
+    cfg["backend"] = backend
+    cfg["modalities"] = [m["key"] for m in data["modalities"]]
+    cfg["err_nnz"] = {m["key"]: (m.get("stats") or {}).get("err_nnz") for m in data["modalities"]}
+    cfg["signal_pct"] = {m["key"]: (m.get("stats") or {}).get("signal_pct") for m in data["modalities"]}
+    cfg_path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    try:
+        from build_rapport import write_reports
+
+        write_reports(out_dir)
+    except Exception as e:
+        log(f"  rapports non régénérés: {e}")
+    log(f"Remulot OK → {out_dir} ({len(data['modalities'])} modalités, backend={backend})")
+
+
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="HEAT CP multi-tenseurs → HTML")
     p.add_argument("--csv", type=Path, default=DEFAULT_CSV)
@@ -3979,6 +4347,17 @@ def parse_args() -> argparse.Namespace:
         help="Réinjecte bio/mentions/tops dans un run existant (sans CP)",
     )
     p.add_argument(
+        "--remulot",
+        action="store_true",
+        help="Recalcule CP/CoupledALS via MuLOT depuis tensor_*.csv d’un run existant",
+    )
+    p.add_argument(
+        "--remulot-keys",
+        type=str,
+        default="",
+        help="Sous-ensemble de clés (virgules) pour --remulot",
+    )
+    p.add_argument(
         "--add-hierarchy-coupled",
         action="store_true",
         help="Ajoute les couplés A–G (screen) depuis tensor_*.csv d’un run existant",
@@ -3987,6 +4366,12 @@ def parse_args() -> argparse.Namespace:
         "--with-coupled",
         action="store_true",
         help="Ajoute aussi les couplés RT-cible historiques (URL∥uut, bigramme∥uut)",
+    )
+    p.add_argument(
+        "--backend",
+        choices=["mulot", "python"],
+        default="mulot",
+        help="Décomposition CP : MuLOT (défaut, wrap Scala) ou Python sparse (fallback)",
     )
     p.add_argument("--rank", type=int, default=5)
     p.add_argument("--iters", type=int, default=35)
@@ -4029,6 +4414,17 @@ if __name__ == "__main__":
             csv_path=args.csv,
             phase=args.phase,
             bios_csv=Path(args.bios_csv) if args.bios_csv else DEFAULT_BIO_CSV,
+        )
+    elif args.remulot:
+        keys = [k.strip() for k in (args.remulot_keys or "").split(",") if k.strip()] or None
+        remulot_existing_run(
+            out,
+            csv_path=args.csv,
+            phase=args.phase,
+            rank=args.rank,
+            n_iter=args.iters,
+            backend=args.backend,
+            keys=keys,
         )
     elif args.add_hierarchy_coupled:
         add_hierarchy_coupled(

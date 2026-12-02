@@ -34,47 +34,82 @@ a:hover { text-decoration:underline; }
 .topbar {
   position:sticky; top:0; z-index:50;
   background:linear-gradient(135deg,#14323f,#0f6e6a 55%,#1f4e79);
-  color:#f4faf9; padding:10px 16px 0; box-shadow:0 2px 12px rgba(0,0,0,.18);
+  color:#f4faf9; padding:8px 14px 6px; box-shadow:0 2px 12px rgba(0,0,0,.18);
 }
-.topbar-row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:8px; }
-.topbar h1 { margin:0; font:600 17px/1.2 Georgia,serif; flex:1 1 180px; }
-.topbar .ext { color:#e8f6f5; font-size:12px; padding:5px 10px; border-radius:999px;
+.topbar-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:4px; }
+.topbar h1 { margin:0; font:600 15px/1.2 Georgia,serif; flex:1 1 140px; }
+.topbar .ext { color:#e8f6f5; font-size:11px; padding:4px 9px; border-radius:999px;
   border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08); text-decoration:none; }
 .topbar .ext:hover { background:rgba(255,255,255,.18); }
+.grain-toggle {
+  display:inline-flex; gap:0; border:1px solid rgba(255,255,255,.28); border-radius:999px; overflow:hidden;
+}
+.grain-toggle button {
+  appearance:none; border:0; cursor:pointer; background:transparent; color:#d7ebe9;
+  font:650 11px/1 "Segoe UI",system-ui,sans-serif; padding:5px 10px;
+}
+.grain-toggle button.on { background:#fff; color:#14323f; }
+.topbar.hour-active .grain-toggle button[data-grain="hour"].on {
+  background:#fde68a; color:#14323f;
+}
+.nav-compact {
+  display:flex; flex-wrap:wrap; gap:6px; align-items:center;
+  border-top:1px solid rgba(255,255,255,.12); padding:6px 0 2px;
+}
 .fam-row, .tabbar {
-  display:flex; flex-wrap:wrap; gap:4px; align-items:center;
+  display:flex; flex-wrap:nowrap; gap:3px; align-items:center;
+  overflow-x:auto; scrollbar-width:thin; -webkit-overflow-scrolling:touch;
+  max-width:100%;
 }
-.fam-row { border-top:1px solid rgba(255,255,255,.12); padding:8px 0 4px; }
-.tabbar { padding:0 0 8px; min-height:36px; }
-.grain-label {
-  font-size:11px; letter-spacing:.06em; text-transform:uppercase;
-  color:rgba(232,246,245,.72); padding:6px 0 0; font-weight:650;
-}
-.grain-label.grain-hour { color:#fde68a; border-top:1px solid rgba(255,255,255,.12); margin-top:2px; }
-.topbar.hour-active .grain-hour { color:#fef3c7; }
-.topbar.hour-active #famRowHour .fam.on,
-.topbar.hour-active #tabbarHour .tab.on {
-  box-shadow:0 0 0 1px rgba(253,230,138,.55);
-}
+.fam-row { flex:0 1 auto; padding:0; border:0; }
+.tabbar { flex:1 1 180px; padding:0; min-height:0; }
 .fam {
-  appearance:none; border:1px solid rgba(255,255,255,.22); cursor:pointer;
-  background:rgba(255,255,255,.06); color:#e8f6f5; font:650 12px/1 "Segoe UI",system-ui,sans-serif;
-  padding:7px 12px; border-radius:999px;
+  appearance:none; border:1px solid rgba(255,255,255,.22); cursor:pointer; white-space:nowrap;
+  background:rgba(255,255,255,.06); color:#e8f6f5; font:650 11px/1 "Segoe UI",system-ui,sans-serif;
+  padding:5px 9px; border-radius:999px; flex:0 0 auto;
 }
 .fam:hover { background:rgba(255,255,255,.14); }
 .fam.on { background:#fff; color:#14323f; border-color:#fff; }
 .tab {
-  appearance:none; border:0; cursor:pointer; color:#d7ebe9;
-  background:transparent; font:650 12px/1.15 "Segoe UI",system-ui,sans-serif;
-  padding:7px 10px; border-radius:8px; text-align:left;
+  appearance:none; border:0; cursor:pointer; color:#d7ebe9; white-space:nowrap; flex:0 0 auto;
+  background:transparent; font:650 11px/1 "Segoe UI",system-ui,sans-serif;
+  padding:5px 8px; border-radius:6px; text-align:left;
 }
-.tab .k { display:block; font:700 12px/1.1 "Segoe UI",system-ui,sans-serif; }
-.tab .s { display:block; font:500 10px/1.2 "Segoe UI",system-ui,sans-serif;
-  opacity:.75; margin-top:2px; max-width:140px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tab .k { display:inline; font:700 11px/1 "Segoe UI",system-ui,sans-serif; }
+.tab .s { display:none; }
 .tab:hover { background:rgba(255,255,255,.1); color:#fff; }
 .tab.on { background:#fff; color:#14323f; }
-.tab.on .s { color:#5a6570; opacity:1; }
-.tab.meta .k { font-size:12px; }
+.tab.meta .k { font-size:11px; }
+.topbar.hour-active #famRow .fam.on,
+.topbar.hour-active #tabbar .tab.on {
+  box-shadow:0 0 0 1px rgba(253,230,138,.55);
+}
+.grain-label, #famRowHour, #tabbarHour { display:none !important; }
+.subtab .pct {
+  margin-left:4px; font-weight:600; opacity:.85; font-variant-numeric:tabular-nums;
+}
+.comp-signal {
+  font:650 12px/1 "Segoe UI",system-ui,sans-serif; color:var(--accent);
+  background:#e8f6f5; border:1px solid #c5e4e1; border-radius:999px; padding:4px 10px;
+}
+.help-btn {
+  appearance:none; border:1px solid rgba(255,255,255,.35); cursor:pointer;
+  background:rgba(255,255,255,.12); color:#fff; font:700 13px/1 Georgia,serif;
+  width:28px; height:28px; border-radius:50%; padding:0;
+}
+.help-btn:hover, .help-btn.on { background:#fff; color:#14323f; }
+.help-box {
+  border:1px solid var(--line); border-radius:12px; background:#fff;
+  padding:14px 16px; margin:0 0 14px; line-height:1.55;
+}
+.help-box h3 { margin:0 0 8px; font:600 17px/1.25 Georgia,serif; }
+.help-box h4 { margin:16px 0 6px; font-size:14px; }
+.help-box p, .help-box li { color:var(--ink); font-size:13.5px; }
+.help-box code { background:var(--soft); padding:1px 5px; border-radius:4px; font-size:12px; }
+.help-box a { font-weight:650; }
+.help-box .cite { color:var(--muted); font-size:12px; margin-top:10px; }
+.help-steps { margin:8px 0 0; padding-left:1.2em; }
+.help-steps li { margin:4px 0; }
 .wrap { max-width:1080px; margin:0 auto; padding:16px 14px 56px; }
 .tab-panel[hidden] { display:none !important; }
 .subtabs { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 12px; }
@@ -331,11 +366,18 @@ tr:hover td { background:#f7fafb; }
 <div class="topbar">
   <div class="topbar-row">
     <h1>HEAT · Rapport CP multi-tenseurs</h1>
+    <div class="grain-toggle" id="grainToggle" role="group" aria-label="Granularité temporelle" hidden>
+      <button type="button" data-grain="day" class="on">Jour</button>
+      <button type="button" data-grain="hour">Heure</button>
+    </div>
+    <button type="button" class="help-btn" id="helpBtn" title="Comment est construite la décomposition ?" aria-label="Aide méthode">?</button>
     <a class="ext" href="index.html">Explorateur</a>
   </div>
-  <div class="grain-label">Temporalité journalière</div>
-  <div class="fam-row" id="famRow" aria-label="Familles de tenseurs (jour)"></div>
-  <div class="tabbar" id="tabbar" role="tablist" aria-label="Tenseurs jour"></div>
+  <div class="nav-compact">
+    <div class="fam-row" id="famRow" aria-label="Familles de tenseurs"></div>
+    <div class="tabbar" id="tabbar" role="tablist" aria-label="Tenseurs"></div>
+  </div>
+  <!-- conservés pour compat JS ; masqués en CSS -->
   <div class="grain-label grain-hour">Temporalité horaire</div>
   <div class="fam-row" id="famRowHour" aria-label="Familles de tenseurs (heure)"></div>
   <div class="tabbar" id="tabbarHour" role="tablist" aria-label="Tenseurs heure"></div>
@@ -350,6 +392,10 @@ tr:hover td { background:#f7fafb; }
 
   <section class="panel tab-panel" id="panel-configs" data-tab="configs" role="tabpanel" hidden>
     <div id="configsBody"></div>
+  </section>
+
+  <section class="panel tab-panel" id="panel-help" data-tab="help" role="tabpanel" hidden>
+    <div class="help-box" id="helpBody"></div>
   </section>
 
   <section class="panel tab-panel" id="panel-overview" data-tab="overview" role="tabpanel" hidden>
@@ -406,7 +452,7 @@ const TAB_SHORT = {
   coupled_uut_uurlt: "RT ∥ URL", coupled_uut_ubigram: "RT ∥ n-gramme",
 };
 const FAMILIES = [
-  { id:"meta", label:"Méta", keys:["synthese","configs","overview"] },
+  { id:"meta", label:"Méta", keys:["synthese","configs","help","overview"] },
   { id:"objets", label:"Objets (RT inclus)", keys:["uut","uurlt","uudom","uht","ubigram","utrigram"] },
   { id:"horsrt", label:"Hors RT", keys:["uurlt_orig","uudom_orig","uht_orig","ubigram_orig","utrigram_orig","ucort","umed_orig","umedurl_orig"] },
   { id:"profil", label:"Profil", keys:["ucd","ucdrt","ucdng","ubio","ubio_ht","uname"] },
@@ -560,6 +606,70 @@ function cfgCard(key, title){
   </div>`;
 }
 
+function buildHelpPanel(){
+  const el = document.getElementById("helpBody");
+  if (!el) return;
+  const backend = (DATA.meta || {}).backend || "mulot";
+  const algo = (DATA.meta || {}).algo || "MuLOT";
+  el.innerHTML = `
+    <h3>Comment la décomposition (couplée) est construite</h3>
+    <p>Les facteurs de ce rapport sont produits par un <b>wrap Python</b> de la bibliothèque Scala
+       <a href="https://github.com/AnnabelleGillet/MuLOT" target="_blank" rel="noopener">AnnabelleGillet/MuLOT</a>
+       (ALS CP + CoupledALS), pas par l’ancien CP NumPy maison.
+       Backend actif : <code>${esc(backend)}</code> · <code>${esc(algo)}</code>.</p>
+
+    <h4>1 · Tenseur simple (CP-ALS)</h4>
+    <div class="schema" aria-label="Schéma CP">
+      <div class="cube">USER</div><div class="op">×</div>
+      <div class="cube mid">MID</div><div class="op">×</div>
+      <div class="cube time">TEMPS</div>
+      <div class="plus">→ log1p(count) → MuLOT <code>ALS</code></div>
+    </div>
+    <ol class="help-steps">
+      <li>Cube creux exporté en CSV (<code>tensor_&lt;clé&gt;.csv</code>), valeurs déjà en <code>log1p</code>.</li>
+      <li>Appel Scala <code>mulot.local.tensordecomposition.cp.ALS(tensor, rank)</code>
+          (jar <code>MuLOT-local-assembly</code>), options <code>withMaxIterations</code> / FMS.</li>
+      <li>Résultat Kruskal : matrices facteurs normalisées + vecteur <b>λ</b> (lambdas).</li>
+      <li>Export explicite <code>entity,rank,value</code> + <code>lambdas.csv</code> → payload HTML.</li>
+      <li><b>% du signal</b> d’une composante C<sub>r</sub> =
+          |λ<sub>r</sub>| / Σ<sub>j</sub>|λ<sub>j</sub>| × 100.</li>
+    </ol>
+
+    <h4>2 · Décomposition couplée (CoupledALS)</h4>
+    <p>Deux cubes qui partagent le mode <b>USER</b> (jamais deux MID incompatibles sur le même axe) :</p>
+    <div class="schema" aria-label="Schéma CoupledALS">
+      <div class="cube mid">MID₁</div><div class="op">×</div>
+      <div class="cube shared">USER</div><div class="op">×</div>
+      <div class="cube time">T₁</div>
+      <div class="plus">∥</div>
+      <div class="cube mid">MID₂</div><div class="op">×</div>
+      <div class="cube shared">USER</div><div class="op">×</div>
+      <div class="cube time">T₂</div>
+    </div>
+    <ol class="help-steps">
+      <li>Intersection des utilisateurs des deux tenseurs (pool commun).</li>
+      <li>MuLOT <code>CoupledALS(Array(t1,t2), rank, Array(CoupledDimension(t1,t2, Map(0→0))))</code>
+          — couplage explicite de la dimension 0 (USER), algorithme type De Lathauwer
+          (voir README MuLOT § Coupled CANDECOMP/PARAFAC).</li>
+      <li>Une seule série de λ partagée ; facteurs USER alignés entre les deux bras.</li>
+      <li>Wrap HEAT : <code>mulot_backend.py</code> (scala-cli + JAR) →
+          <code>coupled_*_t1/t2_*_explicit.csv</code> + <code>*_lambdas.csv</code>.</li>
+      <li>Exemple A : <code>coupled_ubigram_uurlt</code> =
+          (émetteur × n-gramme × temps) ∥ (émetteur × URL × temps).</li>
+    </ol>
+
+    <h4>3 · Ce que ce n’est pas</h4>
+    <ul class="help-steps">
+      <li>Pas une preuve unitaire de bot : croisement 297 / Quaderny ≠ détection autonome.</li>
+      <li>Pas Tucker / HOOI ici : uniquement CP / CoupledALS.</li>
+      <li>Le fallback <code>--backend python</code> n’est utilisé que si Java/scala-cli manquent.</li>
+    </ul>
+
+    <p class="cite">Gillet, Leclercq &amp; Cullot — MuLOT (ADBIS 2021 ; Information Systems 2023).
+       Code : <a href="https://github.com/AnnabelleGillet/MuLOT" target="_blank" rel="noopener">github.com/AnnabelleGillet/MuLOT</a>
+       · wrap local <code>heat_cp_explorer/mulot_backend.py</code>.</p>
+  `;
+}
 function buildConfigsPanel(){
   const t = DATA.meta.time_bin_fr || DATA.meta.time_bin || "temps";
   const tUp = String(t).toUpperCase();
@@ -626,6 +736,7 @@ function poolOf(grain){
   return grain === "hour" ? rankedHour : rankedDay;
 }
 function famOf(tabId){
+  if (tabId === "help" || tabId === "synthese" || tabId === "configs" || tabId === "overview") return "meta";
   if (!tabId.startsWith("mod-")) return "meta";
   const key = tabKey(tabId);
   for (const f of FAMILIES) {
@@ -661,91 +772,95 @@ function fillMeta(){
     `L’onglet Homogénéité / diag jauge la similarité des composantes. Bin = <b>${esc(tlab)}</b>.`;
 }
 
+function currentFamId(){
+  return activeGrain === "hour" ? activeFamHour : activeFam;
+}
+function setCurrentFam(fid){
+  if (activeGrain === "hour") activeFamHour = fid;
+  else activeFam = fid;
+}
 function buildTabbar(){
+  const gt = document.getElementById("grainToggle");
+  if (gt) {
+    gt.hidden = !HAS_HOUR;
+    gt.querySelectorAll("button").forEach(b => {
+      b.classList.toggle("on", b.dataset.grain === activeGrain);
+      b.onclick = () => {
+        const g = b.dataset.grain;
+        if (g === activeGrain) return;
+        setGrain(g);
+        gt.querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.grain === g));
+        renderCompactNav();
+        if (g === "hour") {
+          const ks = keysInFam(activeFamHour, "hour");
+          if (ks.length) showTab("mod-hour-"+ks[0]);
+        } else if (activeFam === "meta") {
+          showTab("synthese");
+        } else {
+          const ks = keysInFam(activeFam, "day");
+          if (ks.length) showTab("mod-"+ks[0]);
+          else showTab("synthese");
+        }
+      };
+    });
+  }
+  renderCompactNav();
+}
+function renderCompactNav(){
   const famEl = document.getElementById("famRow");
-  famEl.innerHTML = FAMILIES.map(f =>
-    `<button type="button" class="fam ${f.id===activeFam?"on":""}" data-fam="${f.id}" data-grain="day">${esc(f.label)}</button>`
+  const bar = document.getElementById("tabbar");
+  const fams = activeGrain === "hour"
+    ? FAMILIES.filter(f => f.id !== "meta")
+    : FAMILIES;
+  const curFam = currentFamId();
+  famEl.innerHTML = fams.map(f =>
+    `<button type="button" class="fam ${f.id===curFam?"on":""}" data-fam="${f.id}">${esc(f.label)}</button>`
   ).join("");
   famEl.querySelectorAll(".fam").forEach(b => b.onclick = () => {
-    setGrain("day");
-    activeFam = b.dataset.fam;
-    renderSubTabs();
-    if (activeFam === "meta") showTab("synthese");
+    setCurrentFam(b.dataset.fam);
+    renderCompactNav();
+    const fid = b.dataset.fam;
+    if (fid === "meta") showTab("synthese");
     else {
-      const ks = keysInFam(activeFam, "day");
-      if (ks.length) showTab("mod-"+ks[0]);
+      const ks = keysInFam(fid, activeGrain);
+      if (ks.length) showTab((activeGrain==="hour"?"mod-hour-":"mod-")+ks[0]);
       else showTab("synthese");
     }
   });
-  const famHour = document.getElementById("famRowHour");
-  const barHour = document.getElementById("tabbarHour");
-  const labHour = document.querySelector(".grain-hour");
-  if (!HAS_HOUR) {
-    if (famHour) famHour.hidden = true;
-    if (barHour) barHour.hidden = true;
-    if (labHour) labHour.hidden = true;
-  } else {
-    const hourFams = FAMILIES.filter(f => f.id !== "meta");
-    famHour.innerHTML = hourFams.map(f =>
-      `<button type="button" class="fam ${f.id===activeFamHour?"on":""}" data-fam="${f.id}" data-grain="hour">${esc(f.label)}</button>`
-    ).join("");
-    famHour.querySelectorAll(".fam").forEach(b => b.onclick = () => {
-      setGrain("hour");
-      activeFamHour = b.dataset.fam;
-      renderSubTabsHour();
-      const ks = keysInFam(activeFamHour, "hour");
-      if (ks.length) showTab("mod-hour-"+ks[0]);
-    });
-  }
-  renderSubTabs();
-  if (HAS_HOUR) renderSubTabsHour();
-}
-
-function renderSubTabs(){
-  const bar = document.getElementById("tabbar");
-  document.querySelectorAll("#famRow .fam").forEach(b => b.classList.toggle("on", b.dataset.fam===activeFam));
-  if (activeFam === "meta") {
+  if (curFam === "meta") {
     bar.innerHTML = [
-      ["synthese","Synthèse","fenêtre"],
-      ["configs","Configs","schémas"],
-      ["overview","Vue d’ensemble","comparatif"],
-    ].map(([id,k,s]) =>
-      `<button type="button" class="tab meta" data-tab="${id}"><span class="k">${k}</span><span class="s">${s}</span></button>`
+      ["synthese","Synthèse"],
+      ["configs","Configs"],
+      ["help","? Méthode"],
+      ["overview","Vue d’ensemble"],
+    ].map(([id,k]) =>
+      `<button type="button" class="tab meta" data-tab="${id}"><span class="k">${k}</span></button>`
     ).join("");
   } else {
-    bar.innerHTML = keysInFam(activeFam, "day").map(key => {
-      const m = rankedDay.find(x => x.key===key);
-      return `<button type="button" class="tab" data-tab="mod-${key}" title="${esc(tensorModes(m||key))}">
-        <span class="k">${esc(shortLabel(key))}</span>
-        <span class="s">${esc(tensorModes(m||key))}</span></button>`;
+    const prefix = activeGrain === "hour" ? "mod-hour-" : "mod-";
+    const pool = activeGrain === "hour" ? rankedHour : rankedDay;
+    bar.innerHTML = keysInFam(curFam, activeGrain).map(key => {
+      const m = pool.find(x => x.key===key);
+      return `<button type="button" class="tab" data-tab="${prefix}${key}" title="${esc(tensorModes(m||key))}">
+        <span class="k">${esc(shortLabel(key))}</span></button>`;
     }).join("") || `<span class="tab"><span class="k">Aucun tenseur</span></span>`;
   }
   bar.querySelectorAll(".tab[data-tab]").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 }
-function renderSubTabsHour(){
-  const bar = document.getElementById("tabbarHour");
-  if (!bar || !HAS_HOUR) return;
-  document.querySelectorAll("#famRowHour .fam").forEach(b => b.classList.toggle("on", b.dataset.fam===activeFamHour));
-  bar.innerHTML = keysInFam(activeFamHour, "hour").map(key => {
-    const m = rankedHour.find(x => x.key===key);
-    return `<button type="button" class="tab" data-tab="mod-hour-${key}" title="${esc(tensorModes(m||key))} · heure">
-      <span class="k">${esc(shortLabel(key))}</span>
-      <span class="s">${esc(tensorModes(m||key))} · h</span></button>`;
-  }).join("") || `<span class="tab"><span class="k">Aucun tenseur horaire</span></span>`;
-  bar.querySelectorAll(".tab[data-tab]").forEach(b => b.onclick = () => showTab(b.dataset.tab));
-}
+function renderSubTabs(){ renderCompactNav(); }
+function renderSubTabsHour(){ renderCompactNav(); }
 
 function showTab(id){
   const grain = id.startsWith("mod-hour-") ? "hour" : "day";
   if (id.startsWith("mod-")) setGrain(grain);
-  if (grain === "hour") {
-    activeFamHour = famOf(id);
-    renderSubTabsHour();
-  } else {
-    activeFam = famOf(id);
-    renderSubTabs();
-  }
-  document.querySelectorAll("#tabbar .tab, #tabbarHour .tab").forEach(b => {
+  if (grain === "hour") activeFamHour = famOf(id);
+  else activeFam = famOf(id);
+  document.querySelectorAll("#grainToggle button").forEach(b =>
+    b.classList.toggle("on", b.dataset.grain === activeGrain)
+  );
+  document.getElementById("helpBtn")?.classList.toggle("on", id === "help");
+  renderCompactNav();
+  document.querySelectorAll("#tabbar .tab").forEach(b => {
     const on = b.dataset.tab === id;
     b.classList.toggle("on", on);
     b.setAttribute("aria-selected", on ? "true" : "false");
@@ -852,9 +967,11 @@ function modSectionHtml(m, grain){
           m.key==="ucdng" ? "N-grammes (mode 3)" :
           "Temps (tous rangs)"
         }</button>
-        ${(m.components||[]).map(c =>
-          `<button type="button" class="subtab comp-tab" data-sub="c${c.id}" style="--c:${COLORS[(c.id-1)%COLORS.length]}">C${c.id}</button>`
-        ).join("")}
+        ${(m.components||[]).map(c => {
+          const pct = compSignalPct(c);
+          const pctLab = pct!=null ? `<span class="pct">${pct}%</span>` : "";
+          return `<button type="button" class="subtab comp-tab" data-sub="c${c.id}" style="--c:${COLORS[(c.id-1)%COLORS.length]}" title="% du signal Kruskal (λ)">C${c.id}${pctLab}</button>`;
+        }).join("")}
         <button type="button" class="subtab" data-sub="diag">Homogénéité / diag</button>
       </div>
       <div class="subpanel" data-sub="temps">
@@ -1781,14 +1898,22 @@ function briefTopList(rows, n, {hash=false, web=false}={}){
   }).join("");
 }
 
+function compSignalPct(c){
+  if (!c) return null;
+  const v = c.signal_pct ?? c.metrics?.signal_pct;
+  if (v==null || Number.isNaN(Number(v))) return null;
+  return Math.round(Number(v) * 10) / 10;
+}
 function fillCompBrief(dk, c, col, midLabel){
   const el = document.getElementById(`cbrief-${dk}-c${c.id}`);
   if (!el) return;
   const met = c.metrics || {};
   const midLab = midLabel || "Objets";
+  const pct = compSignalPct(c);
   el.innerHTML = `
     <div class="comp-brief-kpis">
       <span class="chip" style="background:${col};color:#fff">C${c.id}</span>
+      ${pct!=null?`<span class="comp-signal" title="Part du signal Kruskal |λ|/Σ|λ|">${pct}% du signal</span>`:""}
       ${c.label?`<span class="chip">${esc(c.label)}</span>`:""}
       <span class="chip">Pic <b>${esc(met.peak||"—")}</b></span>
       <span class="chip">Gini users <b>${met.gini_users??"—"}</b></span>
@@ -1867,8 +1992,10 @@ function wireCompFolds(grain, key, c, col, m){
 
 fillMeta();
 buildConfigsPanel();
+buildHelpPanel();
 buildModSections();
 buildTabbar();
+document.getElementById("helpBtn")?.addEventListener("click", () => showTab("help"));
 const boot = (location.hash || "#synthese").replace(/^#/, "") || "synthese";
 const bootOk = [...document.querySelectorAll("[data-tab]")].some(el => el.dataset.tab === boot)
   || rankedDay.some(m => ("mod-"+m.key) === boot)
@@ -1953,6 +2080,11 @@ a.web-link { font-weight:600; word-break:break-all; }
   font:650 12px/1 "Segoe UI",system-ui,sans-serif; padding:7px 12px; border-radius:999px; cursor:pointer;
 }
 .subtab.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.subtab .pct { margin-left:4px; font-weight:600; opacity:.85; font-variant-numeric:tabular-nums; }
+.comp-signal {
+  font:650 12px/1 "Segoe UI",system-ui,sans-serif; color:var(--accent);
+  background:#e8f6f5; border:1px solid #c5e4e1; border-radius:999px; padding:4px 10px;
+}
 .subpanel[hidden] { display:none !important; }
 .comp-diag { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
 .comp-brief {
@@ -2252,19 +2384,26 @@ else {
 
   const tabs = document.getElementById("compTabs");
   const compsRoot = document.getElementById("comps");
-  tabs.innerHTML = m.components.map((c,i)=>
-    `<button type="button" class="subtab${i===0?" on":""}" data-c="${c.id}">C${c.id}</button>`
-  ).join("");
+  tabs.innerHTML = m.components.map((c,i)=>{
+    const pct = (c.signal_pct ?? c.metrics?.signal_pct);
+    const pctLab = (pct!=null && !Number.isNaN(Number(pct)))
+      ? ` <span class="pct">${Math.round(Number(pct)*10)/10}%</span>` : "";
+    return `<button type="button" class="subtab${i===0?" on":""}" data-c="${c.id}">C${c.id}${pctLab}</button>`;
+  }).join("");
   compsRoot.innerHTML = m.components.map((c,i)=>{
     const col = COLORS[i%COLORS.length];
     const met = c.metrics||{};
     const midLab = m.mid_label||"Objets";
     const topA = (c.users||[]).slice(0,5).map((x,j)=>`<li><span class="rk">${j+1}</span>${xLink(x.label)}<span class="w">${Number(x.w||0).toFixed(3)}</span></li>`).join("")||"<li>—</li>";
     const topM = (c.mid||[]).slice(0,5).map((x,j)=>`<li><span class="rk">${j+1}</span>${entityLink(x.label)}<span class="w">${Number(x.w||0).toFixed(3)}</span></li>`).join("")||"<li>—</li>";
+    const pct = (c.signal_pct ?? met.signal_pct);
+    const pctChip = (pct!=null && !Number.isNaN(Number(pct)))
+      ? `<span class="comp-signal">${Math.round(Number(pct)*10)/10}% du signal</span>` : "";
     return `<div class="subpanel" data-c="${c.id}" ${i? "hidden":""}>
       <div class="comp-brief">
         <div class="comp-brief-kpis">
           <span class="chip" style="background:${col};color:#fff">C${c.id}</span>
+          ${pctChip}
           ${c.label?`<span class="chip">${esc(c.label)}</span>`:""}
           <span class="chip">Pic <b>${esc(met.peak||"—")}</b></span>
           <span class="chip">Gini users <b>${met.gini_users??"—"}</b></span>
@@ -2629,27 +2768,81 @@ else {
 """
 
 
+def inject_signal_pct(data: dict) -> bool:
+    """Injecte signal_pct sur chaque composante si absent (proxy masse acteurs×objets).
+
+    Quand les λ Kruskal MuLOT sont présents dans stats.lambdas, on les utilise.
+    Sinon : Σ|w_users| × Σ|w_mid| par rang, normalisé en %.
+    """
+    changed = False
+    for m in data.get("modalities") or []:
+        comps = m.get("components") or []
+        if not comps:
+            continue
+        stats = m.setdefault("stats", {})
+        lambs = stats.get("lambdas")
+        if lambs and len(lambs) >= len(comps):
+            tot = sum(abs(float(x)) for x in lambs[: len(comps)]) or 1.0
+            pcts = [round(100.0 * abs(float(lambs[i])) / tot, 2) for i in range(len(comps))]
+        else:
+            masses = []
+            for c in comps:
+                su = sum(abs(float(u.get("w") or 0)) for u in (c.get("users") or []))
+                sm = sum(abs(float(x.get("w") or 0)) for x in (c.get("mid") or []))
+                masses.append(max(su, 1e-12) * max(sm, 1e-12))
+            tot = sum(masses) or 1.0
+            pcts = [round(100.0 * x / tot, 2) for x in masses]
+            stats["signal_pct_source"] = "proxy_mass_users_mid"
+        stats["signal_pct"] = pcts
+        for i, c in enumerate(comps):
+            if c.get("signal_pct") == pcts[i] and (c.get("metrics") or {}).get("signal_pct") == pcts[i]:
+                continue
+            c["signal_pct"] = pcts[i]
+            met = c.setdefault("metrics", {})
+            met["signal_pct"] = pcts[i]
+            changed = True
+    return changed
+
+
 def write_reports(out_dir: Path, hour_dir: Path | None = None) -> list[Path]:
     payload_path = out_dir / "payload.json"
     if not payload_path.is_file():
         raise SystemExit(f"payload.json introuvable dans {out_dir}")
     data = json.loads(payload_path.read_text(encoding="utf-8"))
+    if inject_signal_pct(data):
+        payload_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     hour_data = None
     if hour_dir is not None:
         hp = hour_dir.resolve() / "payload.json"
         if not hp.is_file():
             raise SystemExit(f"payload.json horaire introuvable dans {hour_dir}")
         hour_data = json.loads(hp.read_text(encoding="utf-8"))
+        if inject_signal_pct(hour_data):
+            hp.write_text(json.dumps(hour_data, ensure_ascii=False, indent=2), encoding="utf-8")
 
     js = out_dir / "data.js"
+    # Préserver HEAT_CP_HOUR déjà présent dans data.js si pas de --hour-out
+    hour_blob = ""
+    if hour_data is None and js.is_file():
+        txt = js.read_text(encoding="utf-8")
+        if "window.HEAT_CP_HOUR" in txt:
+            hour_blob = "\n" + txt[txt.index("window.HEAT_CP_HOUR") :]
+            # Réinjecter % signal dans le blob horaire si possible
+            try:
+                hour_json = txt[txt.index("window.HEAT_CP_HOUR") :].split("=", 1)[1].strip()
+                if hour_json.endswith(";"):
+                    hour_json = hour_json[:-1]
+                hd = json.loads(hour_json)
+                if inject_signal_pct(hd):
+                    hour_blob = "\nwindow.HEAT_CP_HOUR = " + json.dumps(hd, ensure_ascii=False) + ";"
+            except Exception:
+                pass
     parts = ["window.HEAT_CP = " + json.dumps(data, ensure_ascii=False) + ";"]
     if hour_data is not None:
         parts.append("window.HEAT_CP_HOUR = " + json.dumps(hour_data, ensure_ascii=False) + ";")
-    elif not js.is_file():
-        pass  # parts already has HEAT_CP
-    # Toujours réécrire si hour fusionné ; sinon créer si absent
-    if hour_data is not None or not js.is_file():
-        js.write_text("\n".join(parts) + "\n", encoding="utf-8")
+    elif hour_blob:
+        parts.append(hour_blob.lstrip("\n"))
+    js.write_text("\n".join(parts) + "\n", encoding="utf-8")
 
     written: list[Path] = []
     rapport = out_dir / "rapport.html"

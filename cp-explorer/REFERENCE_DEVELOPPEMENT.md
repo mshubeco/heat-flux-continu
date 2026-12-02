@@ -20,10 +20,14 @@ Pas de scorecard artificielle.
 ```bash
 cd HEAT\03_analyses\pipelines\heat_pipelines\heat_cp_explorer
 
-# Décompositions SIMPLES (défaut) — jour / heure / minute séparés
+# Décompositions SIMPLES (défaut MuLOT) — jour / heure / minute séparés
+# Prérequis MuLOT : JDK 21+ + scala-cli (jar téléchargé dans <out>/lib/)
 py -3.13 build_explorer.py --phase P1 --time-bin day
 py -3.13 build_explorer.py --phase P1 --time-bin hour
 py -3.13 build_explorer.py --phase P1 --time-bin minute
+
+# Fallback NumPy sparse (sans Scala)
+py -3.13 build_explorer.py --phase P1 --time-bin day --backend python
 
 # Couplées en plus (optionnel)
 py -3.13 build_explorer.py --phase P1 --time-bin day --with-coupled
@@ -32,6 +36,7 @@ py -3.13 build_explorer.py --phase P1 --time-bin day --with-coupled
 #   run_p1_day_simple/index.html + rapport.html
 #   run_p1_hour_simple/ …
 #   run_p1_minute_simple/ …
+#   _mulot/<clé>/  → CSV explicites + lambdas MuLOT
 start run_p1_day_simple\rapport.html
 ```
 
@@ -89,7 +94,7 @@ Réseau Ck pour `ucdrt`/`ucdng` : co-occurrence sur le **mode 3** (cibles RT / n
 
 Voir aussi la section **§0 Configurations** dans `rapport.html`.
 
-Valeurs : `log1p(count)`. Algo : CP-ALS / CoupledALS sparse (Python).
+Valeurs : `log1p(count)`. Algo : **MuLOT** CP-ALS / CoupledALS ([AnnabelleGillet/MuLOT](https://github.com/AnnabelleGillet/MuLOT), wrap `mulot_backend.py` + scala-cli) ; fallback `--backend python` (sparse NumPy). Chaque composante expose `lambda` et `signal_pct` = |λ_r|/Σ|λ|×100.
 
 ## N-grammes lemmatisés (multilingue)
 
@@ -136,9 +141,16 @@ py -3.13 build_rapport.py --out run_p1_day_simple
 py -3.13 build_rapport.py --out run_p1_day_simple --hour-out run_p1_hour_simple
 start run_p1_day_simple\rapport.html
 
+# Recalcul MuLOT depuis tensor_*.csv (sans reconstruire le corpus)
+py -3.13 build_explorer.py --out run_p1_day_simple --remulot --backend mulot
+py -3.13 build_explorer.py --out run_p1_hour_simple --remulot --backend mulot
+py -3.13 build_rapport.py --out run_p1_day_simple --hour-out run_p1_hour_simple
+
 # Publier sur GitHub Pages (mshubeco/heat-flux-continu/cp-explorer/)
 .\sync_to_github_pages.ps1 -Push
 ```
+
+Aide UI : bouton **?** / onglet « ? Méthode » — schéma CoupledALS MuLOT + lien repo.
 
 ### Légendes graphiques (ce qu’on lit / ce que ça dit)
 
@@ -170,6 +182,8 @@ Couplage : seulement avec `--with-coupled`.
 
 ## Historique
 
+- 2026-12-02 — `--remulot` recalcule un run existant depuis `tensor_*.csv` via MuLOT ; section **?** du rapport détaille CP/CoupledALS (CoupledDimension 0→0, λ, wrap `mulot_backend.py`).
+- 2026-12-02 — Backend **MuLOT** (wrap Scala `ALS` / `CoupledALS`, jar AnnabelleGillet/MuLOT) par défaut (`--backend mulot|python`) ; λ Kruskal → `% du signal` par composante ; topbar rapport compacte (toggle Jour/Heure + une seule rangée familles/tenseurs).
 - 2026-11-26 — Couplés A–G aussi en **temporalité horaire** (`run_p1_hour_simple` + fusion `--hour-out`).
 - 2026-11-26 — Rapport Couplés : tenseurs **A–G** (screen hiérarchie) sur base USER×temps — `--add-hierarchy-coupled` + sync Pages.
 - 2026-11-26 — `analyse_CP.xlsx` : section **Couplé** A–G (hiérarchie screen) — chaque bras = USER × MID × jour, couplage USER.
