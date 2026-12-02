@@ -230,8 +230,17 @@ table.actor-metrics .excl-tag {
   font-size:13.5px; line-height:1.5; color:var(--ink);
 }
 .comp-analyse .tag {
-  display:inline-block; margin:0 0 6px; font:650 10px/1 "Segoe UI",system-ui,sans-serif;
+  display:block; margin:0 0 6px; font:650 10px/1 "Segoe UI",system-ui,sans-serif;
   text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
+}
+.comp-analyse-list { margin:16px 0 0; }
+.comp-analyse-list > h4 {
+  margin:0 0 10px; font:650 13px/1.3 "Segoe UI",system-ui,sans-serif; color:var(--ink);
+}
+.comp-analyse .goto-c {
+  display:inline-block; margin-top:8px; border:0; background:transparent;
+  color:var(--accent, #0f6e6a); font:650 12px/1.2 "Segoe UI",system-ui,sans-serif;
+  cursor:pointer; padding:0; text-decoration:underline;
 }
 .mid-sparse-hint {
   margin:0 0 8px; font-size:12px; color:var(--muted);
@@ -885,7 +894,7 @@ function fillMeta(){
     ["Temps", tlab], ["Rang", "R="+m.rank], ["Lemmes", m.lemma], ["Algo", m.algo],
   ].map(([k,v]) => `<span class="pill"><b>${esc(k)}</b> ${esc(v)}</span>`).join("");
   document.getElementById("heroBlurb").innerHTML =
-    `Lecture rapide : famille → tenseur → <b>Temps</b> (tous rangs) puis composantes <b>C1…CR</b>. ` +
+    `Lecture rapide : famille → tenseur → <b>Temps</b> (phrases C1…CR + courbe) puis onglets <b>C1…CR</b> (détail). ` +
     `L’onglet Homogénéité / diag jauge la similarité des composantes. Bin = <b>${esc(tlab)}</b>.`;
 }
 
@@ -1108,6 +1117,7 @@ function modSectionHtml(m, grain){
       <div class="subpanel" data-sub="temps">
         <div id="time-${dk}" class="plot"></div>
         <p class="cap">${facCCap}</p>
+        <div class="comp-analyse-list" id="phrases-${dk}"></div>
       </div>
       ${(m.components||[]).map(c => `
       <div class="subpanel" data-sub="c${c.id}" hidden>
@@ -2062,6 +2072,32 @@ function paintMod(grain, key){
     margin:{t:10,r:20,b:40,l:110}, paper_bgcolor:"#fff",
     yaxis:{autorange:"reversed", tickfont:{size:9}}
   }, {responsive:true, displayModeBar:false});
+
+  // --- Phrases d’analyse (vue Temps = toutes les Ck) ---
+  const phrasesEl = document.getElementById("phrases-"+dk);
+  if (phrasesEl) {
+    const blocks = (m.components||[]).map(c => {
+      const phrase = c.phrase_analyse || "";
+      if (!phrase) return "";
+      const pct = compSignalPct(c);
+      const pctLab = pct!=null ? ` · ${pct}%` : "";
+      return `<div class="comp-analyse" id="phrase-${dk}-c${c.id}">
+        <div class="tag">C${c.id}${pctLab} · Lecture</div>
+        ${esc(phrase)}
+        <button type="button" class="goto-c" data-goto-c="${c.id}">Ouvrir C${c.id}</button>
+      </div>`;
+    }).filter(Boolean);
+    phrasesEl.innerHTML = blocks.length
+      ? `<h4>Lecture par composante</h4>${blocks.join("")}`
+      : "";
+    phrasesEl.querySelectorAll("[data-goto-c]").forEach(btn => {
+      btn.onclick = () => {
+        const tabs = document.getElementById("subtabs-"+dk);
+        const target = tabs && tabs.querySelector(`.subtab[data-sub="c${btn.dataset.gotoC}"]`);
+        if (target) target.click();
+      };
+    });
+  }
 
   // --- Une page par composante : brief + qui/quoi d’abord, lourds en différé ---
   (m.components||[]).forEach((c, i) => {
