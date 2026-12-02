@@ -3093,6 +3093,17 @@ def build_modality_payload(
             lam = np.pad(lam, (0, rank - lam.size))
         elif lam.size > rank:
             lam = lam[:rank]
+    # ALS ne trie pas les rangs : on réordonne C1…CR par |λ| décroissant (signal Kruskal)
+    order = np.argsort(-np.abs(lam))
+    if not np.array_equal(order, np.arange(rank)):
+        A = A[:, order]
+        B = B[:, order]
+        C = C[:, order]
+        lam = lam[order]
+        if D is not None:
+            D = D[:, order]
+        if E is not None:
+            E = E[:, order]
     signal_pcts = signal_pct_from_lambdas(lam)
     meta = modality_meta_for(time_bin)[key]
     has_users = meta.get("has_users", True) if has_users is None else has_users
