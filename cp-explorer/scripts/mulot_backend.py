@@ -167,10 +167,14 @@ def _write_coupled_runner(
     max_iter: int,
     print_every: int,
     prefix: str,
+    share_time: bool = True,
 ) -> Path:
     scala = work / "HeatCoupledAlsRunner.scala"
     a0, a1, a2 = dims1
     b0, b1, b2 = dims2
+    # USER toujours ; TEMPS (mode 2) aussi si share_time — MID libres
+    coupled_map = "Map(0 -> 0, 2 -> 2)" if share_time else "Map(0 -> 0)"
+    couple_note = "USER+TEMPS" if share_time else "USER"
     code = textwrap.dedent(
         f"""
         import mulot.local.Tensor
@@ -223,17 +227,18 @@ def _write_coupled_runner(
             val t2 = readTensorCsv(outDir.resolve("{tensor2_csv}"), Array("{b0}", "{b1}", "{b2}"))
             println("t1: " + t1.dimensionsSize.mkString("x") + " nnz=" + t1.data.size)
             println("t2: " + t2.dimensionsSize.mkString("x") + " nnz=" + t2.data.size)
+            println("coupled dims: {couple_note} → {coupled_map}")
             val coupled = CoupledALS(
               Array(t1, t2),
               {rank},
-              Array(CoupledDimension(t1, t2, Map(0 -> 0)))
+              Array(CoupledDimension(t1, t2, {coupled_map}))
             ).withMaxIterations({max_iter}).withPrintEvery({print_every})
             val result = coupled.execute()
             val explicit = result.toExplicitValues()
             writeExplicit("{prefix}_t1", explicit(0))
             writeExplicit("{prefix}_t2", explicit(1))
             writeLambdas(outDir.resolve("{prefix}_lambdas.csv"), result.lambdas)
-            val meta = "{{\\"method\\":\\"MuLOT-CoupledALS\\",\\"rank\\":{rank},\\"nnz1\\":" + t1.data.size +
+            val meta = "{{\\"method\\":\\"MuLOT-CoupledALS\\",\\"couple\\":\\"{couple_note}\\",\\"rank\\":{rank},\\"nnz1\\":" + t1.data.size +
               ",\\"nnz2\\":" + t2.data.size + "}}"
             java.nio.file.Files.writeString(outDir.resolve("{prefix}_mulot_meta.json"), meta)
           }}
@@ -336,13 +341,14 @@ def run_mulot_coupled_als(
     rank: int,
     n_iter: int,
     work_dir: Path,
-    dims1: tuple[str, str, str] = ("user", "mid1", "tbin1"),
-    dims2: tuple[str, str, str] = ("user", "mid2", "tbin2"),
+    dims1: tuple[str, str, str] = ("user", "mid1", "tbin"),
+    dims2: tuple[str, str, str] = ("user", "mid2", "tbin"),
     prefix: str = "coupled",
     print_every: int = 25,
     lib_dir: Path | None = None,
+    share_time: bool = True,
 ) -> dict:
-    """CoupledALS MuLOT (USER partagé dim 0) — même contrat que sparse_coupled_als + lambdas."""
+    """CoupledALS MuLOT — USER (dim 0) + optionnellement TEMPS (dim 2) partagés ; MID libres."""
     (i1, j1, k1, v1, a1, b1, c1) = t1
     (i2, j2, k2, v2, a2, b2, c2) = t2
     common = sorted(set(a1) & set(a2))
@@ -358,6 +364,26 @@ def run_mulot_coupled_als(
     i2c = np.array([cmap[u] for u in u2[keep2]], dtype=np.int32)
     j2c, k2c, v2c = j2[keep2], k2[keep2], v2[keep2]
 
+    # Même calendrier si temps couplé (indices alignés sur l’intersection des bins)
+    if share_time:
+        common_days = sorted(set(c1) & set(c2))
+        if len(common_days) < 2:
+            raise RuntimeError(f"Intersection temps trop petite ({len(common_days)})")
+        dmap = {d: i for i, d in enumerate(common_days)}
+        c1_arr, c2_arr = np.array(c1), np.array(c2)
+        t1lab, t2lab = c1_arr[k1c], c2_arr[k2c]
+        kt1 = np.fromiter((t in dmap for t in t1lab), dtype=bool, count=len(t1lab))
+        kt2 = np.fromiter((t in dmap for t in t2lab), dtype=bool, count=len(t2lab))
+        i1c, j1c, v1c = i1c[kt1], j1c[kt1], v1c[kt1]
+        k1c = np.array([dmap[t] for t in t1lab[kt1]], dtype=np.int32)
+        i2c, j2c, v2c = i2c[kt2], j2c[kt2], v2c[kt2]
+        k2c = np.array([dmap[t] for t in t2lab[kt2]], dtype=np.int32)
+        c1 = list(common_days)
+        c2 = list(common_days)
+        # même nom de dim temps → CSV explicites alignés
+        dims1 = (dims1[0], dims1[1], "tbin")
+        dims2 = (dims2[0], dims2[1], "tbin")
+
     work = Path(work_dir)
     work.mkdir(parents=True, exist_ok=True)
     _write_tensor_csv(work / f"{prefix}_t1.csv", common, b1, c1, i1c, j1c, k1c, v1c)
@@ -372,6 +398,7 @@ def run_mulot_coupled_als(
         max_iter=max(1, int(n_iter)),
         print_every=print_every,
         prefix=prefix,
+        share_time=share_time,
     )
     _run_scala(work, scala, "HeatCoupledAlsRunner", Path(lib_dir or (work / "lib")))
 
@@ -381,7 +408,6 @@ def run_mulot_coupled_als(
     B = _explicit_to_matrix(pd.read_csv(work / f"{prefix}_t1_{d11}_explicit.csv"), list(b1), rank)
     C = _explicit_to_matrix(pd.read_csv(work / f"{prefix}_t1_{d12}_explicit.csv"), list(c1), rank)
     # USER partagé : moyenne des deux bras — aligner le signe par rang
-    # (sinon A ≈ −A2 ⇒ moyenne nulle et « 0 acteurs » alors que B/C ont du signal)
     A2 = _explicit_to_matrix(pd.read_csv(work / f"{prefix}_t2_{d20}_explicit.csv"), common, rank)
     arm_cos = []
     for r in range(rank):
@@ -396,6 +422,14 @@ def run_mulot_coupled_als(
     A = 0.5 * (A + A2)
     D = _explicit_to_matrix(pd.read_csv(work / f"{prefix}_t2_{d21}_explicit.csv"), list(b2), rank)
     E = _explicit_to_matrix(pd.read_csv(work / f"{prefix}_t2_{d22}_explicit.csv"), list(c2), rank)
+    if share_time:
+        # TEMPS partagé : moyenne C/E après alignement de signe
+        for r in range(rank):
+            if float(np.dot(C[:, r], E[:, r])) < 0:
+                E[:, r] *= -1
+        C = 0.5 * (C + E)
+        E = C.copy()
+        c2 = list(c1)
     lam_df = pd.read_csv(work / f"{prefix}_lambdas.csv")
     lambdas = np.zeros(rank, dtype=np.float64)
     for r, v in zip(lam_df["rank"].astype(int), lam_df["lambda"].astype(float)):
@@ -414,6 +448,7 @@ def run_mulot_coupled_als(
         "E": E,
         "lambdas": lambdas,
         "arm_cos": arm_cos,
+        "share_time": share_time,
     }
 
 

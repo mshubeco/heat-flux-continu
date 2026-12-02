@@ -486,7 +486,7 @@ tr:hover td { background:#f7fafb; }
   <p class="footer">Généré par <code>build_rapport.py</code> · explorateur interactif : <a href="index.html">index.html</a></p>
 </div>
 
-<script src="data.js?v=60183746"></script>
+<script src="data.js?v=59974521"></script>
 <script>
 const DATA = window.HEAT_CP;
 const DATA_HOUR = window.HEAT_CP_HOUR || null;
@@ -758,26 +758,27 @@ function buildHelpPanel(){
     </ol>
 
     <h4>2 · Décomposition couplée (CoupledALS)</h4>
-    <p>Deux cubes qui partagent le mode <b>USER</b> (jamais deux MID incompatibles sur le même axe) :</p>
+    <p>Deux cubes qui partagent <b>USER</b> et <b>TEMPS</b> (MID₁ / MID₂ restent libres — vocabulaires distincts) :</p>
     <div class="schema" aria-label="Schéma CoupledALS">
       <div class="cube mid">MID₁</div><div class="op">×</div>
       <div class="cube shared">USER</div><div class="op">×</div>
-      <div class="cube time">T₁</div>
+      <div class="cube time">TEMPS</div>
       <div class="plus">∥</div>
       <div class="cube mid">MID₂</div><div class="op">×</div>
       <div class="cube shared">USER</div><div class="op">×</div>
-      <div class="cube time">T₂</div>
+      <div class="cube time">TEMPS</div>
     </div>
     <ol class="help-steps">
-      <li>Intersection des utilisateurs des deux tenseurs (pool commun).</li>
-      <li>MuLOT <code>CoupledALS(Array(t1,t2), rank, Array(CoupledDimension(t1,t2, Map(0→0))))</code>
-          — couplage explicite de la dimension 0 (USER), algorithme type De Lathauwer
-          (voir README MuLOT § Coupled CANDECOMP/PARAFAC).</li>
-      <li>Une seule série de λ partagée ; facteurs USER alignés entre les deux bras.</li>
+      <li>Intersection des utilisateurs <b>et</b> des bins temporels des deux tenseurs.</li>
+      <li>MuLOT <code>CoupledALS(..., CoupledDimension(t1,t2, Map(0→0, 2→2)))</code>
+          — couplage USER (dim&nbsp;0) + TEMPS (dim&nbsp;2) ; les n-grammes et URLs restent
+          deux facteurs B distincts sur le même régime (A,C).</li>
+      <li>Une seule série de λ ; chaque C<sub>r</sub> = mêmes émetteurs + même calendrier,
+          avec profil MID₁ <b>et</b> profil MID₂.</li>
       <li>Wrap HEAT : <code>mulot_backend.py</code> (scala-cli + JAR) →
           <code>coupled_*_t1/t2_*_explicit.csv</code> + <code>*_lambdas.csv</code>.</li>
       <li>Exemple A : <code>coupled_ubigram_uurlt</code> =
-          (émetteur × n-gramme × temps) ∥ (émetteur × URL × temps).</li>
+          (émetteur × n-gramme × temps) ∥ (émetteur × URL × temps), couple USER+TEMPS.</li>
     </ol>
 
     <h4>3 · Ce que ce n’est pas</h4>

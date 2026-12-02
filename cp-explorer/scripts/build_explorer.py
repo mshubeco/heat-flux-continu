@@ -1845,7 +1845,7 @@ def sparse_cp_als(ii, jj, kk, vv, dims, rank, n_iter, seed=0):
     return A, B, C, lam
 
 
-def sparse_coupled_als(t1, t2, rank, n_iter, seed=0):
+def sparse_coupled_als(t1, t2, rank, n_iter, seed=0, share_time=True):
     (i1, j1, k1, v1, a1, b1, c1) = t1
     (i2, j2, k2, v2, a2, b2, c2) = t2
     common = sorted(set(a1) & set(a2))
@@ -1860,15 +1860,30 @@ def sparse_coupled_als(t1, t2, rank, n_iter, seed=0):
     j1c, k1c, v1c = j1[keep1], k1[keep1], v1[keep1]
     i2c = np.array([cmap[u] for u in u2[keep2]], dtype=np.int32)
     j2c, k2c, v2c = j2[keep2], k2[keep2], v2[keep2]
+    if share_time:
+        common_days = sorted(set(c1) & set(c2))
+        if len(common_days) < 2:
+            raise RuntimeError(f"Intersection temps trop petite ({len(common_days)})")
+        dmap = {d: i for i, d in enumerate(common_days)}
+        c1_arr, c2_arr = np.array(c1), np.array(c2)
+        t1lab, t2lab = c1_arr[k1c], c2_arr[k2c]
+        kt1 = np.fromiter((t in dmap for t in t1lab), dtype=bool, count=len(t1lab))
+        kt2 = np.fromiter((t in dmap for t in t2lab), dtype=bool, count=len(t2lab))
+        i1c, j1c, v1c = i1c[kt1], j1c[kt1], v1c[kt1]
+        k1c = np.array([dmap[t] for t in t1lab[kt1]], dtype=np.int32)
+        i2c, j2c, v2c = i2c[kt2], j2c[kt2], v2c[kt2]
+        k2c = np.array([dmap[t] for t in t2lab[kt2]], dtype=np.int32)
+        c1 = list(common_days)
+        c2 = list(common_days)
     I = len(common)
-    J1, K1, J2, K2 = len(b1), len(c1), len(b2), len(c2)
+    J1, K, J2 = len(b1), len(c1), len(b2)
     rng = np.random.default_rng(seed)
     A = rng.normal(size=(I, rank))
     B = rng.normal(size=(J1, rank))
-    C = rng.normal(size=(K1, rank))
+    C = rng.normal(size=(K, rank))
     D = rng.normal(size=(J2, rank))
-    E = rng.normal(size=(K2, rank))
-    for M in (A, B, C, D, E):
+    E = C if share_time else rng.normal(size=(len(c2), rank))
+    for M in (A, B, C, D) if share_time else (A, B, C, D, E):
         M[:], _ = _normalize_cols(M)
     for it in range(n_iter):
         # user partagé : moyenne des deux MTTKRP
@@ -1881,12 +1896,22 @@ def sparse_coupled_als(t1, t2, rank, n_iter, seed=0):
         A, _ = _normalize_cols(A)
         B = _mttkrp_mode2(i1c, j1c, k1c, v1c, A, C, J1) @ _gram_inv(A, C)
         B, _ = _normalize_cols(B)
-        C = _mttkrp_mode3(i1c, j1c, k1c, v1c, A, B, K1) @ _gram_inv(A, B)
-        C, _ = _normalize_cols(C)
         D = _mttkrp_mode2(i2c, j2c, k2c, v2c, A, E, J2) @ _gram_inv(A, E)
         D, _ = _normalize_cols(D)
-        E = _mttkrp_mode3(i2c, j2c, k2c, v2c, A, D, K2) @ _gram_inv(A, D)
-        E, _ = _normalize_cols(E)
+        if share_time:
+            C1 = _mttkrp_mode3(i1c, j1c, k1c, v1c, A, B, K) @ _gram_inv(A, B)
+            C2 = _mttkrp_mode3(i2c, j2c, k2c, v2c, A, D, K) @ _gram_inv(A, D)
+            for r in range(rank):
+                if float(np.dot(C1[:, r], C2[:, r])) < 0:
+                    C2[:, r] *= -1
+            C = 0.5 * (C1 + C2)
+            C, _ = _normalize_cols(C)
+            E = C
+        else:
+            C = _mttkrp_mode3(i1c, j1c, k1c, v1c, A, B, K) @ _gram_inv(A, B)
+            C, _ = _normalize_cols(C)
+            E = _mttkrp_mode3(i2c, j2c, k2c, v2c, A, D, len(c2)) @ _gram_inv(A, D)
+            E, _ = _normalize_cols(E)
         if (it + 1) % 10 == 0 or it == 0:
             p1 = np.sum(A[i1c] * B[j1c] * C[k1c], axis=1)
             p2 = np.sum(A[i2c] * D[j2c] * E[k2c], axis=1)
@@ -1904,6 +1929,7 @@ def sparse_coupled_als(t1, t2, rank, n_iter, seed=0):
         "D": D,
         "day2": c2,
         "E": E,
+        "share_time": share_time,
     }
 
 
