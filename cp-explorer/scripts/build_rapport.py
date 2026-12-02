@@ -2434,6 +2434,15 @@ table.actor-metrics .excl-tag {
   margin:0 0 10px; padding:8px 12px; border-radius:10px;
   background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:13px;
 }
+.comp-analyse {
+  margin:0 0 12px; padding:12px 14px; border-radius:10px;
+  background:#f3f7f8; border:1px solid var(--line);
+  font-size:13.5px; line-height:1.5; color:var(--ink);
+}
+.comp-analyse .tag {
+  display:inline-block; margin:0 0 6px; font:650 10px/1 "Segoe UI",system-ui,sans-serif;
+  text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
+}
 .mid-sparse-hint { margin:0 0 8px; font-size:12px; color:var(--muted); }
 .comp-brief-cols.cols3 { grid-template-columns:1fr 1fr 1fr; }
 @media (max-width:1100px){ .comp-brief-cols.cols3 { grid-template-columns:1fr 1fr; } }
@@ -2731,13 +2740,17 @@ else {
     const col = COLORS[i%COLORS.length];
     const met = c.metrics||{};
     const midLab = m.mid_label||"Objets";
-    const topA = (c.users||[]).slice(0,5).map((x,j)=>`<li><span class="rk">${j+1}</span>${xLink(x.label)}<span class="w">${Number(x.w||0).toFixed(3)}</span></li>`).join("")||"<li>—</li>";
+    const topA = (c.users||[]).filter(u=>!u.below_magnitude).slice(0,5).map((x,j)=>`<li><span class="rk">${j+1}</span>${xLink(x.label)}<span class="w">${Number(x.w||0).toFixed(3)}</span></li>`).join("")||"<li>—</li>";
     const topM = (c.mid||[]).slice(0,5).map((x,j)=>`<li><span class="rk">${j+1}</span>${entityLink(x.label)}<span class="w">${Number(x.w||0).toFixed(3)}</span></li>`).join("")||"<li>—</li>";
     const pct = (c.signal_pct ?? met.signal_pct);
     const pctChip = (pct!=null && !Number.isNaN(Number(pct)))
       ? `<span class="comp-signal">${Math.round(Number(pct)*10)/10}% du signal</span>` : "";
+    const weak = c.weak_signal || (pct!=null && Number(pct) < 1);
+    const phrase = c.phrase_analyse || "";
     return `<div class="subpanel" data-c="${c.id}" ${i? "hidden":""}>
       <div class="comp-brief">
+        ${weak?`<div class="comp-weak-banner">Rang faible (&lt;1&nbsp;% du signal Kruskal) — à lire avec prudence (bruit / résidu).</div>`:""}
+        ${phrase?`<div class="comp-analyse"><div class="tag">Lecture</div>${esc(phrase)}</div>`:""}
         <div class="comp-brief-kpis">
           <span class="chip" style="background:${col};color:#fff">C${c.id}</span>
           ${pctChip}
