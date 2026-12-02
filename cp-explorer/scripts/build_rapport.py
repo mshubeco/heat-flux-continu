@@ -3143,17 +3143,21 @@ def write_reports(out_dir: Path, hour_dir: Path | None = None) -> list[Path]:
     elif hour_blob:
         parts.append(hour_blob.lstrip("\n"))
     js.write_text("\n".join(parts) + "\n", encoding="utf-8")
+    # cache-bust CDN Pages (sinon data.js géant reste servi en stale)
+    data_v = str(js.stat().st_size)
+    html_main = RAPPORT_TMPL.replace('src="data.js"', f'src="data.js?v={data_v}"')
+    html_mod = MOD_RAPPORT_TMPL.replace('src="data.js"', f'src="data.js?v={data_v}"')
 
     written: list[Path] = []
     rapport = out_dir / "rapport.html"
-    rapport.write_text(RAPPORT_TMPL, encoding="utf-8")
+    rapport.write_text(html_main, encoding="utf-8")
     written.append(rapport)
 
     # hub des rapports par modalité
     keys = [m["key"] for m in data.get("modalities") or []]
     for key in keys:
         path = out_dir / f"rapport_{key}.html"
-        path.write_text(MOD_RAPPORT_TMPL.replace("__KEY__", key), encoding="utf-8")
+        path.write_text(html_mod.replace("__KEY__", key), encoding="utf-8")
         written.append(path)
 
     hub = out_dir / "rapports_index.html"
