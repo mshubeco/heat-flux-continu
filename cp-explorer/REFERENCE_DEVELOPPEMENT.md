@@ -152,6 +152,19 @@ py -3.13 build_rapport.py --out run_p1_day_simple --hour-out run_p1_hour_simple
 
 Aide UI : bouton **?** / onglet « ? Méthode » — schéma CoupledALS MuLOT + lien repo.
 
+### Acteurs & publications
+
+```bash
+# Attache pubs corpus (acteurs retenus + match objets MID) + users_excluded
+py -3.13 build_explorer.py --out run_p1_day_simple --attach-pubs
+py -3.13 build_explorer.py --out run_p1_hour_simple --attach-pubs
+py -3.13 build_rapport.py --out run_p1_day_simple --hour-out run_p1_hour_simple
+```
+
+- **Retenus** : même ordre de grandeur que w₁ (`10^⌊log₁₀(w₁)⌋`).
+- **Exclus (grisés)** : sous le seuil — affichés dans la table, exclus des pubs / comportements / réseau.
+- Panneau pubs : filtres Tous / Hors RT / RT seuls · vues Acteurs / Objets MID · tri engagements / date / likes.
+
 ### Légendes graphiques (ce qu’on lit / ce que ça dit)
 
 | Graphique | On lit | Ça dit |
@@ -182,6 +195,7 @@ Couplage : seulement avec `--with-coupled`.
 
 ## Historique
 
+- 2026-12-02 — Acteurs & pubs : `users_excluded` (grisés, hors analyses) + panneau publications (filtre RT / objets MID) via `--attach-pubs` / `attach_publications.py`.
 - 2026-12-02 — `--remulot` recalcule un run existant depuis `tensor_*.csv` via MuLOT ; section **?** du rapport détaille CP/CoupledALS (CoupledDimension 0→0, λ, wrap `mulot_backend.py`).
 - 2026-12-02 — Backend **MuLOT** (wrap Scala `ALS` / `CoupledALS`, jar AnnabelleGillet/MuLOT) par défaut (`--backend mulot|python`) ; λ Kruskal → `% du signal` par composante ; topbar rapport compacte (toggle Jour/Heure + une seule rangée familles/tenseurs).
 - 2026-11-26 — Couplés A–G aussi en **temporalité horaire** (`run_p1_hour_simple` + fusion `--hour-out`).

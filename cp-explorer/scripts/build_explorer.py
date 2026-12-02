@@ -1678,6 +1678,31 @@ def top_entities_same_magnitude(ids, F, r, *, max_scan: int = 800) -> list[dict]
     return out
 
 
+def entities_below_magnitude(
+    ids, F, r, *, max_n: int = 25, max_scan: int = 800
+) -> list[dict]:
+    """Acteurs sous le seuil d’ordre de grandeur (affichage grisé, hors analyses)."""
+    col = np.abs(F[:, r])
+    order = np.argsort(-col)
+    if order.size == 0:
+        return []
+    w_top = float(col[order[0]])
+    if w_top <= 1e-12:
+        return []
+    thr = magnitude_threshold(w_top)
+    out: list[dict] = []
+    for i in order[:max_scan]:
+        w = float(col[i])
+        if w <= 1e-12:
+            break
+        if w >= thr:
+            continue
+        out.append({"id": ids[i], "w": w})
+        if len(out) >= max_n:
+            break
+    return out
+
+
 def aggregate_component_behavior_tops(
     users: list[dict],
     profiles: dict[str, dict],
@@ -2645,15 +2670,25 @@ def build_modality_payload(
             if E is not None:
                 E[:, r] *= -1
         # Acteurs : même ordre de grandeur que le 1er poids CP (pas un top-k arbitraire)
+        retained_raw = top_entities_same_magnitude(user_ids, A, r)
         users = [
             enrich_actor_metrics(u["id"], w=u["w"], sn=sn, profiles=profs, bios=bios)
-            for u in top_entities_same_magnitude(user_ids, A, r)
+            for u in retained_raw
         ]
         if not users:
             users = [
                 enrich_actor_metrics(u["id"], w=u["w"], sn=sn, profiles=profs, bios=bios)
                 for u in top_entities(user_ids, A, r, min(top_users, 15))
             ]
+        retained_ids = {u["id"] for u in users}
+        users_excluded = []
+        for u in entities_below_magnitude(user_ids, A, r, max_n=25):
+            if u["id"] in retained_ids:
+                continue
+            row = enrich_actor_metrics(u["id"], w=u["w"], sn=sn, profiles=profs, bios=bios)
+            row["below_magnitude"] = True
+            users_excluded.append(row)
+        # Analyses (comportements, réseau, pubs) = acteurs retenus uniquement
         behavior_tops = aggregate_component_behavior_tops(users, profs, sn, k=10)
         mid = top_entities(mid_ids, B, r, 15)
         for m in mid:
@@ -2802,12 +2837,14 @@ def build_modality_payload(
                     "lambda": round(float(lam[r]), 6),
                 },
                 "users": users,
+                "users_excluded": users_excluded,
                 "behavior_tops": behavior_tops,
                 "network": network,
                 "mid": mid,
                 "time": tseries,
                 "mid2": mid2,
                 "time2": tseries2,
+                "pubs": {"actors": [], "objects": [], "meta": {"status": "pending"}},
             }
         )
     # heatmap sample
@@ -4352,6 +4389,11 @@ def parse_args() -> argparse.Namespace:
         help="Recalcule CP/CoupledALS via MuLOT depuis tensor_*.csv d’un run existant",
     )
     p.add_argument(
+        "--attach-pubs",
+        action="store_true",
+        help="Attache publications corpus aux composantes (acteurs retenus + objets MID)",
+    )
+    p.add_argument(
         "--remulot-keys",
         type=str,
         default="",
@@ -4426,6 +4468,17 @@ if __name__ == "__main__":
             backend=args.backend,
             keys=keys,
         )
+    elif args.attach_pubs:
+        from attach_publications import attach_publications
+
+        keys = [k.strip() for k in (args.remulot_keys or "").split(",") if k.strip()] or None
+        attach_publications(out, csv_path=args.csv, phase=args.phase, keys=keys)
+        try:
+            from build_rapport import write_reports
+
+            write_reports(out)
+        except Exception as e:
+            log(f"rapports: {e}")
     elif args.add_hierarchy_coupled:
         add_hierarchy_coupled(
             out,

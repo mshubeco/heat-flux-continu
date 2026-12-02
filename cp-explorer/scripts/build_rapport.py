@@ -110,6 +110,53 @@ a:hover { text-decoration:underline; }
 .help-box .cite { color:var(--muted); font-size:12px; margin-top:10px; }
 .help-steps { margin:8px 0 0; padding-left:1.2em; }
 .help-steps li { margin:4px 0; }
+table.actor-metrics tr.actor-excl { opacity:.55; background:#f3f5f7; }
+table.actor-metrics tr.actor-excl td { color:#6b7280; }
+table.actor-metrics .excl-tag {
+  display:inline-block; margin-left:6px; font-size:10px; font-weight:650;
+  color:#6b7280; background:#e5e7eb; border-radius:999px; padding:1px 7px;
+}
+.pubs-panel { margin-top:12px; }
+.pubs-toolbar {
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px;
+}
+.pubs-toolbar .seg {
+  display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden;
+}
+.pubs-toolbar .seg button {
+  appearance:none; border:0; background:#fff; color:var(--ink); cursor:pointer;
+  font:650 11px/1 "Segoe UI",system-ui,sans-serif; padding:6px 10px;
+}
+.pubs-toolbar .seg button.on { background:var(--accent); color:#fff; }
+.pubs-toolbar select {
+  font:650 12px/1.2 "Segoe UI",system-ui,sans-serif; border:1px solid var(--line);
+  border-radius:8px; padding:5px 8px; background:#fff; color:var(--ink);
+}
+.pubs-list { display:flex; flex-direction:column; gap:8px; max-height:560px; overflow:auto; }
+.pub-card {
+  border:1px solid var(--line); border-radius:10px; background:#fff; padding:10px 12px;
+}
+.pub-card .head {
+  display:flex; flex-wrap:wrap; gap:6px 10px; align-items:baseline; margin:0 0 6px;
+  font-size:12.5px;
+}
+.pub-card .type {
+  font:650 11px/1 "Segoe UI",system-ui,sans-serif; border-radius:999px; padding:3px 8px;
+  background:#eef2f6; color:var(--muted);
+}
+.pub-card .type.rt { background:#f3e8e8; color:#9a3412; }
+.pub-card .type.orig { background:#e8f6f5; color:var(--accent); }
+.pub-card .eng { font-variant-numeric:tabular-nums; color:var(--muted); font-size:11.5px; }
+.pub-card .text {
+  white-space:pre-wrap; font-size:13px; line-height:1.45; color:var(--ink); margin:0 0 6px;
+}
+.pub-card .meta-row {
+  display:flex; flex-wrap:wrap; gap:6px; font-size:11.5px; color:var(--muted);
+}
+.pub-card .match {
+  background:#fff7ed; color:#9a3412; border-radius:999px; padding:2px 8px; font-weight:650;
+}
+.pubs-empty { color:var(--muted); font-size:13px; padding:8px 0; }
 .wrap { max-width:1080px; margin:0 auto; padding:16px 14px 56px; }
 .tab-panel[hidden] { display:none !important; }
 .subtabs { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 12px; }
@@ -987,7 +1034,7 @@ function modSectionHtml(m, grain){
           <a href="#cbeh-sec-${dk}-c${c.id}">3 · Comportements</a>
           <a href="#csig-fold-${dk}-c${c.id}">Signature</a>
           <a href="#cnet-fold-${dk}-c${c.id}">Réseau</a>
-          <a href="#cact-fold-${dk}-c${c.id}">Table acteurs</a>
+          <a href="#cact-fold-${dk}-c${c.id}">Acteurs &amp; pubs</a>
         </nav>
         <section class="comp-sec" id="cwho-${dk}-c${c.id}">
           <h4 class="sec-title"><span class="n">1</span> Qui / quoi — acteurs &amp; ${esc(m.mid_label||"objets")}</h4>
@@ -1032,10 +1079,13 @@ function modSectionHtml(m, grain){
           </div>
         </details>
         <details class="comp-fold" id="cact-fold-${dk}-c${c.id}" data-deep="actors">
-          <summary>Table acteurs (métriques) <span class="hint">ouvrir si besoin</span></summary>
+          <summary>Acteurs &amp; publications <span class="hint">ouvrir si besoin</span></summary>
           <div class="fold-body">
-            <p class="cap">Pubs fenêtre · %RT · bio · tops individuels</p>
+            <p class="cap">Acteurs retenus (même ordre de grandeur que w₁) · exclus en <em>grisé</em> (hors analyses pubs / comportements / réseau)</p>
             <div class="actor-metrics-wrap" id="cactors-${dk}-c${c.id}"></div>
+            <h4 style="margin:16px 0 6px;font-size:13px">Publications liées</h4>
+            <p class="cap">Uniquement les acteurs retenus · filtre RT · objets MID matchés (URL / n-gramme / hashtag…)</p>
+            <div class="pubs-panel" id="cpubs-${dk}-c${c.id}"></div>
           </div>
         </details>
       </div>`).join("")}
@@ -1614,32 +1664,116 @@ function accountCreatedLabel(u){
   return snowflakeCreatedAt(u && (u.id || u.user_id)) || "—";
 }
 
-function actorMetricsTable(users){
-  const rows = (users||[]).map(u => {
+function actorMetricsTable(users, usersExcluded){
+  const renderRow = (u, excl) => {
     const ntw = u.n_tweets||0;
     const share = (u.share_rt != null) ? u.share_rt : (ntw ? (u.n_rt||0)/ntw : 0);
     const pct = Math.round(100*share);
     const created = accountCreatedLabel(u);
-    return `<tr>
-      <td>${xLink(u.label)}<div class="cap">w=${Number(u.w||0).toFixed(3)}</div></td>
+    const tag = excl ? `<span class="excl-tag" title="w sous l’ordre de grandeur de w₁ — hors analyses">exclu</span>` : "";
+    return `<tr class="${excl?"actor-excl":""}">
+      <td>${xLink(u.label)}${tag}<div class="cap">w=${Number(u.w||0).toFixed(3)}</div></td>
       <td class="num created-at" title="Snowflake user_id → création UTC">${esc(created)}</td>
       <td class="num">${fmt(ntw)}</td>
       <td class="num">${pct}%</td>
       <td class="num">${fmt(u.n_orig||0)}</td>
       <td><div class="bio" title="${esc(u.bio||"")}">${esc(u.bio||"—")}</div></td>
-      <td>${fmtTop(u.top_rt_targets)}</td>
-      <td>${fmtTop(u.top_mentions)}</td>
-      <td>${fmtTop(u.top_hashtags, {hash:true})}</td>
-      <td>${fmtTop(u.top_urls || u.top_domains, {web:true})}</td>
+      <td>${excl?"—":fmtTop(u.top_rt_targets)}</td>
+      <td>${excl?"—":fmtTop(u.top_mentions)}</td>
+      <td>${excl?"—":fmtTop(u.top_hashtags, {hash:true})}</td>
+      <td>${excl?"—":fmtTop(u.top_urls || u.top_domains, {web:true})}</td>
     </tr>`;
-  }).join("");
+  };
+  const retained = (users||[]).filter(u => !u.below_magnitude);
+  const excluded = (usersExcluded||[]).length
+    ? usersExcluded
+    : (users||[]).filter(u => u.below_magnitude);
+  const rows = [
+    ...retained.map(u => renderRow(u, false)),
+    ...excluded.map(u => renderRow(u, true)),
+  ].join("");
+  const note = excluded.length
+    ? `<p class="cap" style="margin:8px 0 0">${excluded.length} compte(s) sous le seuil d’ordre de grandeur — affichés en grisé, exclus des pubs / comportements / réseau.</p>`
+    : "";
   return `<table class="actor-metrics">
     <thead><tr>
       <th>Acteur</th><th>Création compte</th><th>Pubs</th><th>% RT</th><th>Propres</th><th>Bio</th>
       <th>Top 5 cibles RT</th><th>Top 5 mentions</th><th>Top 5 hashtags</th><th>Top 5 URLs</th>
     </tr></thead>
     <tbody>${rows || `<tr><td colspan="10" class="cap">Aucun acteur.</td></tr>`}</tbody>
-  </table>`;
+  </table>${note}`;
+}
+
+function pubTypeLabel(p){
+  const t = String(p.tweet_type||"").toLowerCase();
+  if (t === "retweet" || p.is_rt) return ["RT", "rt"];
+  if (t === "reply") return ["Reply", "orig"];
+  if (t === "quote") return ["Quote", "orig"];
+  return ["Original", "orig"];
+}
+function renderPubsPanel(el, c){
+  if (!el) return;
+  const pubs = c.pubs || {};
+  const actors = pubs.actors || [];
+  const objects = pubs.objects || [];
+  if (!actors.length && !objects.length) {
+    el.innerHTML = `<p class="pubs-empty">Publications non attachées — lancer <code>py -3.13 attach_publications.py --out &lt;run&gt;</code>.</p>`;
+    return;
+  }
+  const state = { view:"actors", rt:"all", sort:"eng" };
+  const paint = () => {
+    let rows = state.view === "objects" ? objects.slice() : actors.slice();
+    if (state.rt === "orig") rows = rows.filter(p => !p.is_rt && String(p.tweet_type||"").toLowerCase() !== "retweet");
+    if (state.rt === "rt") rows = rows.filter(p => p.is_rt || String(p.tweet_type||"").toLowerCase() === "retweet");
+    if (state.sort === "eng") rows.sort((a,b)=>(b.engagement||0)-(a.engagement||0));
+    else if (state.sort === "date") rows.sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+    else if (state.sort === "likes") rows.sort((a,b)=>(b.like_count||0)-(a.like_count||0));
+    const cards = rows.length ? rows.map(p => {
+      const [lab, cls] = pubTypeLabel(p);
+      const matches = (p.matched_objects||[]).map(m=>`<span class="match">${esc(m)}</span>`).join("");
+      const tags = (p.hashtags||[]).slice(0,5).map(t=>`#${esc(t)}`).join(" ");
+      const urls = (p.urls||[]).slice(0,2).map(u=>webLink(u)).join(" · ");
+      const link = p.x_url ? `<a href="${esc(p.x_url)}" target="_blank" rel="noopener">ouvrir</a>` : "";
+      return `<article class="pub-card">
+        <div class="head">
+          ${xLink(p.label||p.screen_name)}
+          <span class="type ${cls}">${lab}</span>
+          <span class="cap">${esc(p.created_at||"")}</span>
+          <span class="eng">♥ ${fmt(p.like_count||0)} · RT ${fmt(p.retweet_count||0)} · 💬 ${fmt(p.reply_count||0)} · “ ${fmt(p.quote_count||0)}</span>
+          ${link}
+        </div>
+        <p class="text">${esc(p.text||"")}</p>
+        <div class="meta-row">${matches}${tags?`<span>${tags}</span>`:""}${urls?`<span>${urls}</span>`:""}${p.media_type?`<span>média ${esc(p.media_type)}</span>`:""}</div>
+      </article>`;
+    }).join("") : `<p class="pubs-empty">Aucune publication pour ce filtre.</p>`;
+    el.querySelector(".pubs-list").innerHTML = cards;
+    el.querySelectorAll("[data-rt]").forEach(b => b.classList.toggle("on", b.dataset.rt===state.rt));
+    el.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view===state.view));
+  };
+  el.innerHTML = `
+    <div class="pubs-toolbar">
+      <div class="seg" role="group" aria-label="Source">
+        <button type="button" data-view="actors" class="on">Acteurs retenus (${actors.length})</button>
+        <button type="button" data-view="objects">Objets MID (${objects.length})</button>
+      </div>
+      <div class="seg" role="group" aria-label="RT">
+        <button type="button" data-rt="all" class="on">Tous</button>
+        <button type="button" data-rt="orig">Hors RT</button>
+        <button type="button" data-rt="rt">RT seuls</button>
+      </div>
+      <label class="cap">Tri
+        <select data-sort>
+          <option value="eng">Engagements</option>
+          <option value="date">Date</option>
+          <option value="likes">Likes</option>
+        </select>
+      </label>
+    </div>
+    <div class="pubs-list"></div>`;
+  el.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { state.view = b.dataset.view; paint(); });
+  el.querySelectorAll("[data-rt]").forEach(b => b.onclick = () => { state.rt = b.dataset.rt; paint(); });
+  el.querySelector("[data-sort]").onchange = (e) => { state.sort = e.target.value; paint(); };
+  paint();
 }
 
 function hbarPlot(elId, rows, color, labelKey="label", wKey="w", n=20){
@@ -1919,12 +2053,13 @@ function fillCompBrief(dk, c, col, midLabel){
       <span class="chip">Gini users <b>${met.gini_users??"—"}</b></span>
       <span class="chip">Gini mid <b>${met.gini_mid??"—"}</b></span>
       ${met.lag_days!=null?`<span class="chip">Lag <b>${met.lag_days} ${esc(met.lag_unit||"j")}</b></span>`:""}
-      <span class="chip">${(c.users||[]).length} acteurs · ${(c.mid||[]).length} ${esc(midLab).toLowerCase()}</span>
+      <span class="chip">${(c.users||[]).filter(u=>!u.below_magnitude).length} acteurs retenus · ${(c.mid||[]).length} ${esc(midLab).toLowerCase()}</span>
+      ${(c.users_excluded||[]).length?`<span class="chip" style="opacity:.75">${(c.users_excluded||[]).length} exclus (gris)</span>`:""}
     </div>
     <div class="comp-brief-cols">
       <div>
         <h5>Top acteurs (coup d’œil)</h5>
-        <ol>${briefTopList(c.users, 5)}</ol>
+        <ol>${briefTopList((c.users||[]).filter(u=>!u.below_magnitude), 5)}</ol>
       </div>
       <div>
         <h5>Top ${esc(midLab)} (coup d’œil)</h5>
@@ -1957,7 +2092,8 @@ function paintCompDeep(dk, c, col, m, kind){
     paintNetwork(`cnet-${dk}-c${c.id}`, net, col);
   } else if (kind === "actors") {
     const actorsBox = document.getElementById(`cactors-${dk}-c${c.id}`);
-    if (actorsBox) actorsBox.innerHTML = actorMetricsTable(c.users);
+    if (actorsBox) actorsBox.innerHTML = actorMetricsTable(c.users, c.users_excluded);
+    renderPubsPanel(document.getElementById(`cpubs-${dk}-c${c.id}`), c);
   }
 }
 
@@ -2085,6 +2221,35 @@ a.web-link { font-weight:600; word-break:break-all; }
   font:650 12px/1 "Segoe UI",system-ui,sans-serif; color:var(--accent);
   background:#e8f6f5; border:1px solid #c5e4e1; border-radius:999px; padding:4px 10px;
 }
+table.actor-metrics tr.actor-excl { opacity:.55; background:#f3f5f7; }
+table.actor-metrics tr.actor-excl td { color:#6b7280; }
+table.actor-metrics .excl-tag {
+  display:inline-block; margin-left:6px; font-size:10px; font-weight:650;
+  color:#6b7280; background:#e5e7eb; border-radius:999px; padding:1px 7px;
+}
+.pubs-panel { margin-top:12px; }
+.pubs-toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px; }
+.pubs-toolbar .seg { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+.pubs-toolbar .seg button {
+  appearance:none; border:0; background:#fff; color:var(--ink); cursor:pointer;
+  font:650 11px/1 "Segoe UI",system-ui,sans-serif; padding:6px 10px;
+}
+.pubs-toolbar .seg button.on { background:var(--accent); color:#fff; }
+.pubs-toolbar select {
+  font:650 12px/1.2 "Segoe UI",system-ui,sans-serif; border:1px solid var(--line);
+  border-radius:8px; padding:5px 8px; background:#fff;
+}
+.pubs-list { display:flex; flex-direction:column; gap:8px; max-height:560px; overflow:auto; }
+.pub-card { border:1px solid var(--line); border-radius:10px; background:#fff; padding:10px 12px; }
+.pub-card .head { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:baseline; margin:0 0 6px; font-size:12.5px; }
+.pub-card .type { font:650 11px/1 "Segoe UI",system-ui,sans-serif; border-radius:999px; padding:3px 8px; background:#eef2f6; color:var(--muted); }
+.pub-card .type.rt { background:#f3e8e8; color:#9a3412; }
+.pub-card .type.orig { background:#e8f6f5; color:var(--accent); }
+.pub-card .eng { font-variant-numeric:tabular-nums; color:var(--muted); font-size:11.5px; }
+.pub-card .text { white-space:pre-wrap; font-size:13px; line-height:1.45; margin:0 0 6px; }
+.pub-card .meta-row { display:flex; flex-wrap:wrap; gap:6px; font-size:11.5px; color:var(--muted); }
+.pub-card .match { background:#fff7ed; color:#9a3412; border-radius:999px; padding:2px 8px; font-weight:650; }
+.pubs-empty { color:var(--muted); font-size:13px; padding:8px 0; }
 .subpanel[hidden] { display:none !important; }
 .comp-diag { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
 .comp-brief {
@@ -2431,6 +2596,8 @@ else {
           <div class="net-legend" id="cnetleg-c${c.id}"></div>
           <div id="cnet-c${c.id}" class="plot net-plot"></div>
           <div class="actor-metrics-wrap" id="cactors-c${c.id}"></div>
+          <h4 style="margin:16px 0 6px;font-size:13px">Publications liées</h4>
+          <div class="pubs-panel" id="cpubs-c${c.id}"></div>
         </div>
       </details>
     </div>`;
@@ -2701,22 +2868,73 @@ else {
     if (u && u.account_created_at) return String(u.account_created_at);
     return snowflakeCreatedAt(u && (u.id || u.user_id)) || "—";
   }
-  function actorMetricsTable(users){
-    return `<table class="actor-metrics"><thead><tr>
-      <th>Acteur</th><th>Création compte</th><th>Pubs</th><th>% RT</th><th>Propres</th><th>Bio</th>
-      <th>Top 5 cibles RT</th><th>Top 5 mentions</th><th>Top 5 hashtags</th><th>Top 5 URLs</th>
-    </tr></thead><tbody>${(users||[]).map(u=>{
+  function actorMetricsTable(users, usersExcluded){
+    const renderRow=(u,excl)=>{
       const ntw=u.n_tweets||0;
       const share=u.share_rt!=null?u.share_rt:(ntw?(u.n_rt||0)/ntw:0);
-      return `<tr>
-        <td>${xLink(u.label)}<div class="cap">w=${Number(u.w||0).toFixed(3)}</div></td>
-        <td class="num created-at" title="Snowflake user_id → création UTC">${esc(accountCreatedLabel(u))}</td>
+      const tag=excl?`<span class="excl-tag">exclu</span>`:"";
+      return `<tr class="${excl?"actor-excl":""}">
+        <td>${xLink(u.label)}${tag}<div class="cap">w=${Number(u.w||0).toFixed(3)}</div></td>
+        <td class="num created-at">${esc(accountCreatedLabel(u))}</td>
         <td class="num">${fmt(ntw)}</td><td class="num">${Math.round(100*share)}%</td>
         <td class="num">${fmt(u.n_orig||0)}</td>
         <td><div class="bio" title="${esc(u.bio||"")}">${esc(u.bio||"—")}</div></td>
-        <td>${fmtTop(u.top_rt_targets)}</td><td>${fmtTop(u.top_mentions)}</td>
-        <td>${fmtTop(u.top_hashtags,true)}</td><td>${fmtTop(u.top_urls||u.top_domains,false,true)}</td></tr>`;
-    }).join("")}</tbody></table>`;
+        <td>${excl?"—":fmtTop(u.top_rt_targets)}</td><td>${excl?"—":fmtTop(u.top_mentions)}</td>
+        <td>${excl?"—":fmtTop(u.top_hashtags,true)}</td><td>${excl?"—":fmtTop(u.top_urls||u.top_domains,false,true)}</td></tr>`;
+    };
+    const retained=(users||[]).filter(u=>!u.below_magnitude);
+    const excluded=(usersExcluded||[]).length?usersExcluded:(users||[]).filter(u=>u.below_magnitude);
+    return `<table class="actor-metrics"><thead><tr>
+      <th>Acteur</th><th>Création compte</th><th>Pubs</th><th>% RT</th><th>Propres</th><th>Bio</th>
+      <th>Top 5 cibles RT</th><th>Top 5 mentions</th><th>Top 5 hashtags</th><th>Top 5 URLs</th>
+    </tr></thead><tbody>${[...retained.map(u=>renderRow(u,false)),...excluded.map(u=>renderRow(u,true))].join("")}</tbody></table>`;
+  }
+  function pubTypeLabel(p){
+    const t=String(p.tweet_type||"").toLowerCase();
+    if (t==="retweet"||p.is_rt) return ["RT","rt"];
+    if (t==="reply") return ["Reply","orig"];
+    if (t==="quote") return ["Quote","orig"];
+    return ["Original","orig"];
+  }
+  function renderPubsPanel(el,c){
+    if(!el) return;
+    const pubs=c.pubs||{}, actors=pubs.actors||[], objects=pubs.objects||[];
+    if(!actors.length&&!objects.length){ el.innerHTML=`<p class="pubs-empty">Publications non attachées.</p>`; return; }
+    const state={view:"actors",rt:"all",sort:"eng"};
+    const paint=()=>{
+      let rows=state.view==="objects"?objects.slice():actors.slice();
+      if(state.rt==="orig") rows=rows.filter(p=>!p.is_rt&&String(p.tweet_type||"").toLowerCase()!=="retweet");
+      if(state.rt==="rt") rows=rows.filter(p=>p.is_rt||String(p.tweet_type||"").toLowerCase()==="retweet");
+      if(state.sort==="eng") rows.sort((a,b)=>(b.engagement||0)-(a.engagement||0));
+      else if(state.sort==="date") rows.sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+      else rows.sort((a,b)=>(b.like_count||0)-(a.like_count||0));
+      el.querySelector(".pubs-list").innerHTML = rows.length?rows.map(p=>{
+        const [lab,cls]=pubTypeLabel(p);
+        const matches=(p.matched_objects||[]).map(m=>`<span class="match">${esc(m)}</span>`).join("");
+        const tags=(p.hashtags||[]).slice(0,5).map(t=>`#${esc(t)}`).join(" ");
+        const urls=(p.urls||[]).slice(0,2).map(u=>webLink(u)).join(" · ");
+        const link=p.x_url?`<a href="${esc(p.x_url)}" target="_blank" rel="noopener">ouvrir</a>`:"";
+        return `<article class="pub-card"><div class="head">${xLink(p.label||p.screen_name)}
+          <span class="type ${cls}">${lab}</span><span class="cap">${esc(p.created_at||"")}</span>
+          <span class="eng">♥ ${fmt(p.like_count||0)} · RT ${fmt(p.retweet_count||0)} · 💬 ${fmt(p.reply_count||0)}</span>${link}</div>
+          <p class="text">${esc(p.text||"")}</p>
+          <div class="meta-row">${matches}${tags?`<span>${tags}</span>`:""}${urls?`<span>${urls}</span>`:""}</div></article>`;
+      }).join(""):`<p class="pubs-empty">Aucune publication pour ce filtre.</p>`;
+      el.querySelectorAll("[data-rt]").forEach(b=>b.classList.toggle("on",b.dataset.rt===state.rt));
+      el.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",b.dataset.view===state.view));
+    };
+    el.innerHTML=`<div class="pubs-toolbar">
+      <div class="seg"><button type="button" data-view="actors" class="on">Acteurs (${actors.length})</button>
+        <button type="button" data-view="objects">Objets (${objects.length})</button></div>
+      <div class="seg"><button type="button" data-rt="all" class="on">Tous</button>
+        <button type="button" data-rt="orig">Hors RT</button>
+        <button type="button" data-rt="rt">RT seuls</button></div>
+      <select data-sort><option value="eng">Engagements</option><option value="date">Date</option><option value="likes">Likes</option></select>
+    </div><div class="pubs-list"></div>`;
+    el.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{state.view=b.dataset.view;paint();});
+    el.querySelectorAll("[data-rt]").forEach(b=>b.onclick=()=>{state.rt=b.dataset.rt;paint();});
+    el.querySelector("[data-sort]").onchange=e=>{state.sort=e.target.value;paint();};
+    paint();
   }
 
   m.components.forEach((c,i)=>{
@@ -2738,7 +2956,8 @@ else {
     const beh=document.getElementById("cbeh-c"+c.id);
     if (beh) beh.innerHTML = behaviorTopsPanel(c.behavior_tops);
     const box=document.getElementById("cactors-c"+c.id);
-    if (box) box.innerHTML = actorMetricsTable(c.users);
+    if (box) box.innerHTML = actorMetricsTable(c.users, c.users_excluded);
+    renderPubsPanel(document.getElementById("cpubs-c"+c.id), c);
     const net=c.network||{};
     const leg=document.getElementById("cnetleg-c"+c.id);
     if (leg) leg.innerHTML=`<span><span class="sw" style="background:${col}"></span>${esc(net.mode_label||"lien tenseur")}</span>
