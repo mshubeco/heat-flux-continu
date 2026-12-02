@@ -3620,10 +3620,25 @@ def write_reports(out_dir: Path, hour_dir: Path | None = None) -> list[Path]:
     elif hour_blob:
         parts.append(hour_blob.lstrip("\n"))
     js.write_text("\n".join(parts) + "\n", encoding="utf-8")
-    # cache-bust CDN Pages (sinon data.js géant reste servi en stale)
-    data_v = str(js.stat().st_size)
+    # cache-bust CDN Pages (data.js + stamp HTML — le CDN .io garde souvent un HTML stale)
+    from datetime import datetime, timezone
+
+    build_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    data_v = f"{js.stat().st_size}-{build_id}"
+    stamp = (
+        f'\n<meta name="heat-build" content="{build_id}">'
+        f'\n<!-- heat-build {build_id} lec-grid -->'
+    )
+    foot = f'<p class="cap" style="opacity:.7">build {build_id}</p>'
     html_main = RAPPORT_TMPL.replace('src="data.js"', f'src="data.js?v={data_v}"')
     html_mod = MOD_RAPPORT_TMPL.replace('src="data.js"', f'src="data.js?v={data_v}"')
+    html_main = html_main.replace("</title>", "</title>" + stamp, 1)
+    html_mod = html_mod.replace("</title>", "</title>" + stamp, 1)
+    if "</body>" in html_main:
+        html_main = html_main.replace("</body>", foot + "\n</body>", 1)
+    if "</body>" in html_mod:
+        html_mod = html_mod.replace("</body>", foot + "\n</body>", 1)
+    (out_dir / "BUILD.txt").write_text(build_id + "\n", encoding="utf-8")
 
     written: list[Path] = []
     rapport = out_dir / "rapport.html"
