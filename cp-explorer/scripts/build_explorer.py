@@ -92,6 +92,12 @@ MODALITY_META = {
         "mid_label": "N-grammes",
         "coupled": False,
     },
+    "uemb": {
+        "label": "Embeddings · émetteur × cluster sémantique × temps",
+        "blurb": "MID = clusters MiniBatchKMeans sur embeddings MiniLM (paraphrase-multilingual) — pendant sémantique des n-grammes.",
+        "mid_label": "Clusters embedding",
+        "coupled": False,
+    },
     "utrigram": {
         "label": "Trigramme · émetteur × trigramme × minute",
         "blurb": "Tenseur lexical : MID = trigramme lemmatisé (3 mots, fenêtre glissante). Clé technique « utrigram ».",
@@ -102,6 +108,12 @@ MODALITY_META = {
         "label": "N-grammes hors RT · émetteur × n-gramme × temps",
         "blurb": "N-grammes candidats (n=2..4, PMI + longest-match) sur publications propres seulement (hors RT).",
         "mid_label": "N-grammes (hors RT)",
+        "coupled": False,
+    },
+    "uemb_orig": {
+        "label": "Embeddings hors RT · émetteur × cluster sémantique × temps",
+        "blurb": "Même clustering d’embeddings, restreint aux publications propres (hors RT).",
+        "mid_label": "Clusters embedding (hors RT)",
         "coupled": False,
     },
     "utrigram_orig": {
@@ -446,6 +458,11 @@ def modality_meta_for(time_bin: str) -> dict:
             f"MID = n-grammes candidats (n=2..4, PMI≥0.8, longest-match). Bin {t}.",
             "N-grammes",
         ),
+        "uemb": (
+            f"Embeddings · émetteur × cluster sémantique × {t}",
+            f"MID = clusters MiniLM (KMeans) — pendant sémantique des n-grammes. Bin {t}.",
+            "Clusters embedding",
+        ),
         "utrigram": (
             f"Trigramme · émetteur × trigramme × {t}",
             f"MID = trigramme lemmatisé (3 mots, fenêtre glissante). Bin {t}.",
@@ -455,6 +472,11 @@ def modality_meta_for(time_bin: str) -> dict:
             f"N-grammes hors RT · émetteur × n-gramme × {t}",
             f"N-grammes candidats (n=2..4, PMI + longest-match) sur tweets propres. Bin {t}.",
             "N-grammes (hors RT)",
+        ),
+        "uemb_orig": (
+            f"Embeddings hors RT · émetteur × cluster sémantique × {t}",
+            f"Clusters MiniLM sur tweets propres seulement (hors RT). Bin {t}.",
+            "Clusters embedding (hors RT)",
         ),
         "utrigram_orig": (
             f"Trigramme hors RT · émetteur × trigramme × {t}",
@@ -628,8 +650,10 @@ def modality_meta_for(time_bin: str) -> dict:
         "uudom": f"émetteur × domaine × {t}",
         "uht": f"émetteur × hashtag × {t}",
         "ubigram": f"émetteur × n-gramme × {t}",
+        "uemb": f"émetteur × cluster embedding × {t}",
         "utrigram": f"émetteur × trigramme × {t}",
         "ubigram_orig": f"émetteur × n-gramme (hors RT) × {t}",
+        "uemb_orig": f"émetteur × cluster embedding (hors RT) × {t}",
         "utrigram_orig": f"émetteur × trigramme (hors RT) × {t}",
         "uurlt_orig": f"émetteur × URL (hors RT) × {t}",
         "uudom_orig": f"émetteur × domaine (hors RT) × {t}",
@@ -1998,6 +2022,8 @@ def classify_mid_item(item: str, key: str) -> str:
         return "compte"
     if key == "ucort" or key.startswith("coupled_cort") or key == "coupled_ucort_uurlt_orig":
         return "status_x"
+    if key in {"uemb", "uemb_orig"}:
+        return "emb_cluster"
     if key in {
         "ubigram",
         "ubigram_orig",
@@ -2277,6 +2303,20 @@ def network_mode_for(key: str) -> dict:
             "kind": "co_mid",
             "label": "Co-n-grammes hors RT (MID Ck)",
             "edge_fr": "n-grammes partagés",
+            "directed": False,
+        }
+    if "uemb_orig" in k:
+        return {
+            "kind": "co_mid",
+            "label": "Co-clusters embedding hors RT (MID Ck)",
+            "edge_fr": "clusters embedding partagés",
+            "directed": False,
+        }
+    if k == "uemb" or k.endswith("_uemb"):
+        return {
+            "kind": "co_mid",
+            "label": "Co-clusters embedding (MID Ck)",
+            "edge_fr": "clusters embedding partagés",
             "directed": False,
         }
     if "ubigram" in k:
@@ -2876,8 +2916,10 @@ def aggregate_modality(
         "uudom_orig": "domaines hors RT",
         "uht_orig": "hashtags hors RT",
         "ubigram": "n-grammes",
+        "uemb": "clusters embedding",
         "utrigram": "trigrammes",
         "ubigram_orig": "n-grammes hors RT",
+        "uemb_orig": "clusters embedding hors RT",
         "utrigram_orig": "trigrammes hors RT",
         "ucort": "publication cible co-RT",
         "ucd": "jours de création",
@@ -2928,6 +2970,10 @@ def aggregate_modality(
         for row in mid_list:
             if not str(row["label"]).startswith("#"):
                 row["label"] = "#" + str(row["label"]).lstrip("#")
+    if key in {"uemb", "uemb_orig"}:
+        for row in mid_list:
+            mid = str(row["id"])
+            row["label"] = str(sn.get(mid, sn.get(f"emb:{mid}", mid)))
     agg = {
         "top_actors": actors,
         "top_mids": mid_list,
@@ -2965,6 +3011,8 @@ def _label_mid_for_key(key: str, mid_id: str, sn: dict[str, str]) -> str:
             if au
             else f"status …{str(mid_id)[-10:]}"
         )
+    if key in {"uemb", "uemb_orig"}:
+        return str(sn.get(mid_id, sn.get(f"emb:{mid_id}", mid_id)))
     if key in {
         "ubigram", "utrigram", "ubigram_orig", "utrigram_orig",
         "coupled_uut_ubigram", "coupled_cort_ubigram_orig", "coupled_cort_utrigram_orig",
@@ -3826,6 +3874,37 @@ def run(args: argparse.Namespace) -> None:
                 else:
                     sn.setdefault(tid, tid)
 
+    # Embeddings sémantiques (pendant des n-grammes) — cache dans out/cache/
+    if not getattr(args, "no_embed", False):
+        try:
+            from tweet_embeddings import build_uemb_tensors
+
+            log("Embeddings tweets (MiniLM → KMeans)…")
+            df_e, df_eo, emb_labels, emb_meta = build_uemb_tensors(
+                csv_path,
+                pool,
+                t0=t0,
+                t1=t1,
+                time_bin=time_bin,
+                k=int(getattr(args, "embed_k", 100) or 100),
+                cache_dir=ROOT / "cache" / f"tweet_embeddings_{args.phase.lower()}",
+                min_count=args.min_count,
+                min_users=args.min_users_ngram,
+            )
+            if not df_e.empty:
+                tensors["uemb"] = df_e
+            if not df_eo.empty:
+                tensors["uemb_orig"] = df_eo
+            for mid, lab in emb_labels.items():
+                sn[str(mid)] = lab
+                sn[f"emb:{mid}"] = lab
+            (out / "emb_clusters.json").write_text(
+                json.dumps({"labels": emb_labels, "meta": emb_meta}, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        except Exception as e:
+            log(f"  uemb skip: {e}")
+
     for name, df in tensors.items():
         if df.empty:
             log(f"  tensor {name}: VIDE")
@@ -3857,8 +3936,10 @@ def run(args: argparse.Namespace) -> None:
         ("uudom", ("user_id", "domain", "tbin")),
         ("uht", ("user_id", "hashtag", "tbin")),
         ("ubigram", ("user_id", "ngram", "tbin")),
+        ("uemb", ("user_id", "emb_cluster", "tbin")),
         ("utrigram", ("user_id", "trigram", "tbin")),
         ("ubigram_orig", ("user_id", "ngram", "tbin")),
+        ("uemb_orig", ("user_id", "emb_cluster", "tbin")),
         ("utrigram_orig", ("user_id", "trigram", "tbin")),
         ("uurlt_orig", ("user_id", "url", "tbin")),
         ("uudom_orig", ("user_id", "domain", "tbin")),
@@ -4310,8 +4391,10 @@ _TENSOR_COLS = {
     "uudom": ("user_id", "domain", "tbin"),
     "uht": ("user_id", "hashtag", "tbin"),
     "ubigram": ("user_id", "ngram", "tbin"),
+    "uemb": ("user_id", "emb_cluster", "tbin"),
     "utrigram": ("user_id", "trigram", "tbin"),
     "ubigram_orig": ("user_id", "ngram", "tbin"),
+    "uemb_orig": ("user_id", "emb_cluster", "tbin"),
     "utrigram_orig": ("user_id", "trigram", "tbin"),
     "uurlt_orig": ("user_id", "url", "tbin"),
     "uudom_orig": ("user_id", "domain", "tbin"),
@@ -4543,6 +4626,199 @@ def add_hierarchy_coupled(
     except Exception as e:
         log(f"  rapports non régénérés: {e}")
     log(f"Hierarchy coupled OK → +{len(new_mods)} modalités dans {out_dir}")
+
+
+def add_embed_modalities(
+    out_dir: Path,
+    *,
+    csv_path: Path | None = None,
+    phase: str = "P1",
+    rank: int | None = None,
+    n_iter: int | None = None,
+    backend: str = "mulot",
+    k: int = 100,
+    only_missing: bool = True,
+) -> None:
+    """Construit uemb / uemb_orig (clusters MiniLM) + CP ; merge dans un run existant."""
+    from tweet_embeddings import build_uemb_tensors
+
+    out_dir = Path(out_dir)
+    payload_path = out_dir / "payload.json"
+    pool_path = out_dir / "user_pool.csv"
+    cfg_path = out_dir / "pipeline_config.json"
+    if not payload_path.is_file() or not pool_path.is_file():
+        raise SystemExit(f"Run incomplet dans {out_dir}")
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.is_file() else {}
+    csv_path = Path(csv_path or cfg.get("csv") or DEFAULT_CSV)
+    phase = str(cfg.get("phase") or phase)
+    t0, t1, window_label = PHASES[phase]
+    time_bin = str(cfg.get("time_bin") or "day")
+    rank = int(rank if rank is not None else cfg.get("rank") or 5)
+    n_iter = int(n_iter if n_iter is not None else cfg.get("iters") or 35)
+    if backend == "mulot" and not mulot_available():
+        log("MuLOT indisponible → fallback Python")
+        backend = "python"
+
+    data = json.loads(payload_path.read_text(encoding="utf-8"))
+    existing = {m["key"] for m in (data.get("modalities") or [])}
+    wanted = [k for k in ("uemb", "uemb_orig") if (not only_missing) or k not in existing]
+    if not wanted:
+        log("uemb déjà présent — rien à faire.")
+        return
+
+    pool = pd.read_csv(pool_path, dtype={"user_id": str})
+    bios = load_bios_for_pool(pool, bio_csv=DEFAULT_BIO_CSV, scrape=False)
+    sn = {str(u): str(s) for u, s in zip(pool["user_id"], pool["screen_name"])}
+    log(f"Embeddings — {window_label} · bin={time_bin} · K={k}")
+    df_all, df_orig, emb_labels, emb_meta = build_uemb_tensors(
+        csv_path,
+        pool,
+        t0=t0,
+        t1=t1,
+        time_bin=time_bin,
+        k=k,
+        cache_dir=ROOT / "cache" / f"tweet_embeddings_{phase.lower()}",
+        min_count=float(cfg.get("min_count") or 1.0),
+        min_users=int(cfg.get("min_users_ngram") or 3),
+    )
+    (out_dir / "emb_clusters.json").write_text(
+        json.dumps({"labels": emb_labels, "meta": emb_meta}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    for mid, lab in emb_labels.items():
+        sn[str(mid)] = lab
+        sn[f"emb:{mid}"] = lab
+
+    tensors = {"uemb": df_all, "uemb_orig": df_orig}
+    pool_ids = set(pool["user_id"].astype(str))
+    # auteurs RT légers (réseau / labels)
+    tweet_author: dict[str, str] = {}
+    for chunk in pd.read_csv(
+        csv_path, usecols=["tweet_id", "user_id", "user_screen_name"], chunksize=250_000, low_memory=False
+    ):
+        for tid, uid, sname in zip(chunk["tweet_id"], chunk["user_id"], chunk["user_screen_name"]):
+            t, u = _id_str(tid), _id_str(uid)
+            if t and u:
+                tweet_author[t] = u
+            if u and pd.notna(sname):
+                sn.setdefault(u, str(sname).strip().lstrip("@"))
+    profiles = collect_user_behaviors(
+        csv_path, t0=t0, t1=t1, pool_ids=pool_ids, tweet_author=tweet_author
+    )
+    for uid, bio in bios.items():
+        if uid in profiles:
+            profiles[uid]["bio"] = bio
+
+    mulot_lib = out_dir / "lib"
+    new_mods: list[dict] = []
+    cols = ("user_id", "emb_cluster", "tbin")
+    for key in wanted:
+        df = tensors.get(key)
+        if df is None or df.empty or df["user_id"].nunique() < 20:
+            log(f"  skip {key}: trop vide")
+            continue
+        df.to_csv(out_dir / f"tensor_{key}.csv", index=False)
+        log(f"CP-ALS[{backend}] {key} R={rank} · nnz={len(df):,}")
+        enc = encode_triples(df, cols)
+        ii, jj, kk, vv, a_ids, b_ids, c_ids = enc
+        try:
+            if backend == "mulot":
+                A, B, C, lam = run_mulot_cp_als(
+                    ii, jj, kk, vv, a_ids, b_ids, c_ids,
+                    rank=rank,
+                    n_iter=n_iter,
+                    work_dir=out_dir / "_mulot" / key,
+                    dim_names=("user", "emb_cluster", "tbin"),
+                    prefix=key,
+                    lib_dir=mulot_lib,
+                )
+            else:
+                A, B, C, lam = sparse_cp_als(
+                    ii, jj, kk, vv, (len(a_ids), len(b_ids), len(c_ids)), rank, n_iter, seed=61
+                )
+            pred = np.sum(A[ii] * B[jj] * C[kk] * lam, axis=1)
+            err = float(np.linalg.norm(vv - pred) / (np.linalg.norm(vv) + 1e-12))
+            fac_dir = out_dir / key
+            fac_dir.mkdir(exist_ok=True)
+            pd.DataFrame(
+                [
+                    {"entity": a_ids[i], "rank": r, "value": float(A[i, r])}
+                    for i in range(len(a_ids))
+                    for r in range(rank)
+                ]
+            ).to_csv(fac_dir / "user_explicit.csv", index=False)
+            pd.DataFrame(
+                [{"rank": r, "lambda": float(lam[r])} for r in range(rank)]
+            ).to_csv(fac_dir / "lambdas.csv", index=False)
+            umids = user_mid_index(df, "user_id", "emb_cluster")
+            mod = build_modality_payload(
+                key=key,
+                user_ids=a_ids,
+                A=A,
+                mid_ids=b_ids,
+                B=B,
+                day_ids=c_ids,
+                C=C,
+                sn=sn,
+                err_nnz=round(err, 4),
+                time_bin=time_bin,
+                profiles=profiles,
+                bios=bios,
+                user_mids=umids,
+                lambdas=lam,
+            )
+            new_mods.append(mod)
+            top = ((mod.get("aggregate") or {}).get("top_actors") or [{}])[0].get("label", "—")
+            log(f"  OK {key} err={err:.3f} · users={mod['n_users']} · top={top}")
+        except Exception as e:
+            log(f"  embed {key} failed: {e}")
+
+    if not new_mods:
+        log("Aucun tenseur embedding produit.")
+        return
+
+    by_key = {m["key"]: m for m in data["modalities"]}
+    for m in new_mods:
+        by_key[m["key"]] = m
+    # Insérer après ubigram / ubigram_orig si présents
+    order = [m["key"] for m in data["modalities"]]
+    for k in ("uemb", "uemb_orig"):
+        if k not in by_key:
+            continue
+        if k in order:
+            continue
+        anchor = "ubigram" if k == "uemb" else "ubigram_orig"
+        if anchor in order:
+            order.insert(order.index(anchor) + 1, k)
+        else:
+            # avant le premier coupled
+            i = next((i for i, x in enumerate(order) if str(x).startswith("coupled")), len(order))
+            order.insert(i, k)
+    data["modalities"] = [by_key[k] for k in order if k in by_key]
+    if data.get("meta"):
+        data["meta"]["embed_model"] = emb_meta.get("model")
+        data["meta"]["embed_k"] = emb_meta.get("k")
+    payload_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    hour_blob = ""
+    data_js = out_dir / "data.js"
+    if data_js.is_file():
+        txt = data_js.read_text(encoding="utf-8")
+        if "window.HEAT_CP_HOUR" in txt:
+            hour_blob = "\n" + txt[txt.index("window.HEAT_CP_HOUR") :]
+    data_js.write_text(
+        "window.HEAT_CP = " + json.dumps(data, ensure_ascii=False) + ";" + hour_blob,
+        encoding="utf-8",
+    )
+    cfg["modalities"] = [m["key"] for m in data["modalities"]]
+    cfg["embed_k"] = k
+    cfg_path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    try:
+        from build_rapport import write_reports
+
+        write_reports(out_dir)
+    except Exception as e:
+        log(f"  rapports non régénérés: {e}")
+    log(f"Embeddings OK → +{len(new_mods)} modalités dans {out_dir}")
 
 
 def add_alt_axes(
@@ -5020,6 +5296,23 @@ def parse_args() -> argparse.Namespace:
         help="Ajoute tenseurs simples sans temps (u×o×o) / sans users (o×o×t) à un run existant",
     )
     p.add_argument(
+        "--add-embed",
+        action="store_true",
+        help="Ajoute uemb / uemb_orig (clusters MiniLM) à un run existant",
+    )
+    p.add_argument(
+        "--no-embed",
+        action="store_true",
+        help="Désactive la construction uemb lors d’un run complet",
+    )
+    p.add_argument(
+        "--embed-k",
+        type=int,
+        default=100,
+        dest="embed_k",
+        help="Nombre de clusters KMeans pour uemb (défaut 100)",
+    )
+    p.add_argument(
         "--with-coupled",
         action="store_true",
         help="Ajoute aussi les couplés RT-cible historiques (URL∥uut, bigramme∥uut)",
@@ -5110,6 +5403,16 @@ if __name__ == "__main__":
             rank=args.rank,
             n_iter=args.iters,
             backend=args.backend,
+        )
+    elif args.add_embed:
+        add_embed_modalities(
+            out,
+            csv_path=args.csv,
+            phase=args.phase,
+            rank=args.rank,
+            n_iter=args.iters,
+            backend=args.backend,
+            k=args.embed_k,
         )
     else:
         run(args)

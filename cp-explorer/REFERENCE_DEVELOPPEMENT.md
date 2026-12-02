@@ -52,8 +52,10 @@ Seul le MID change. Couplées = deux cubes avec **même facteur USER**.
 | `uudom` | user × domaine × minute | URL agrégée |
 | `uht` | user × hashtag × minute | cadres lexicaux |
 | `ubigram` | user × ngram_lemme × temps | n-grammes candidats n=2..4 (PMI+longest-match), tous tweets |
+| `uemb` | user × cluster_embedding × temps | **embeddings** MiniLM → KMeans (K=100) — pendant sémantique des n-grammes |
 | `utrigram` | user × trigramme_lemme × temps | trigrammes glissants (contraste) |
 | `ubigram_orig` | user × ngram × temps | **hors RT** — n-grammes candidats production propre |
+| `uemb_orig` | user × cluster_embedding × temps | **hors RT** — mêmes clusters, tweets propres |
 | `utrigram_orig` | user × trigramme × temps | **hors RT** — trigrammes glissants |
 | `uurlt_orig` | user × url × temps | **hors RT** — URLs (pendant de `uurlt`) |
 | `uudom_orig` | user × domaine × temps | **hors RT** — domaines (pendant de `uudom`) |
@@ -96,6 +98,10 @@ py -3.13 build_explorer.py --out run_p1_day_simple --add-hierarchy-coupled
 # Axes alt. sans temps / sans users (inject dans un run existant)
 py -3.13 build_explorer.py --out run_p1_day_simple --add-alt-axes
 py -3.13 build_explorer.py --out run_p1_hour_simple --add-alt-axes
+
+# Embeddings tweets (MiniLM → clusters) à la place / en plus des n-grammes
+py -3.13 build_explorer.py --out run_p1_day_simple --add-embed --embed-k 100
+py -3.13 build_explorer.py --out run_p1_hour_simple --add-embed --embed-k 100
 ```
 
 Bios : CSV intersection + cohort239 + `cache/user_bios.json` ; option `--scrape-bios`.
@@ -205,6 +211,7 @@ Couplage : seulement avec `--with-coupled`.
 
 ## Historique
 
+- 2026-12-02 — `uemb` / `uemb_orig` : USER × cluster embedding MiniLM (KMeans) × temps — `tweet_embeddings.py`, `--add-embed`.
 - 2026-12-02 — Axes alt. CP simples : sans temps (`uhturl`, `ungurl`, `uhturt`) et sans users (`hturlt`, `ngurlt`, `nghtt`) — famille UI « Sans user / temps », `--add-alt-axes`.
 - 2026-12-02 — Acteurs & pubs : `users_excluded` (grisés, hors analyses) + panneau publications (filtre RT / objets MID) via `--attach-pubs` / `attach_publications.py`.
 - 2026-12-02 — `--remulot` recalcule un run existant depuis `tensor_*.csv` via MuLOT ; section **?** du rapport détaille CP/CoupledALS (CoupledDimension 0→0, λ, wrap `mulot_backend.py`).

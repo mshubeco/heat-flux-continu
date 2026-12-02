@@ -16,8 +16,10 @@
     "uudom",
     "uht",
     "ubigram",
+    "uemb",
     "utrigram",
     "ubigram_orig",
+    "uemb_orig",
     "utrigram_orig",
     "uurlt_orig",
     "uudom_orig",
@@ -344,5 +346,6 @@
       22.67,
       14.06
     ]
-  }
+  },
+  "embed_k": "uemb_orig"
 }

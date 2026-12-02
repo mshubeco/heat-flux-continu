@@ -479,8 +479,9 @@ let activeFamHour = "objets";
 
 const TAB_SHORT = {
   uut: "Cibles RT", uurlt: "URLs", uudom: "Domaines", uht: "Hashtags",
-  ubigram: "N-grammes", utrigram: "Trigrammes",
-  ubigram_orig: "N-grammes hors RT", utrigram_orig: "Trigrammes hors RT",
+  ubigram: "N-grammes", uemb: "Embeddings", utrigram: "Trigrammes",
+  ubigram_orig: "N-grammes hors RT", uemb_orig: "Embeddings hors RT",
+  utrigram_orig: "Trigrammes hors RT",
   uurlt_orig: "URLs hors RT", uudom_orig: "Domaines hors RT", uht_orig: "Hashtags hors RT",
   ucort: "Pub. cible co-RT", ucd: "Création compte",
   ucdrt: "Création × RT", ucdng: "Création × n-grammes",
@@ -502,8 +503,8 @@ const TAB_SHORT = {
 };
 const FAMILIES = [
   { id:"meta", label:"Méta", keys:["synthese","configs","help","overview"] },
-  { id:"objets", label:"Objets (RT inclus)", keys:["uut","uurlt","uudom","uht","ubigram","utrigram"] },
-  { id:"horsrt", label:"Hors RT", keys:["uurlt_orig","uudom_orig","uht_orig","ubigram_orig","utrigram_orig","ucort","umed_orig","umedurl_orig"] },
+  { id:"objets", label:"Objets (RT inclus)", keys:["uut","uurlt","uudom","uht","ubigram","uemb","utrigram"] },
+  { id:"horsrt", label:"Hors RT", keys:["uurlt_orig","uudom_orig","uht_orig","ubigram_orig","uemb_orig","utrigram_orig","ucort","umed_orig","umedurl_orig"] },
   { id:"profil", label:"Profil", keys:["ucd","ucdrt","ucdng","ubio","ubio_ht","uname"] },
   { id:"altaxes", label:"Sans user / temps", keys:["uhturl","ungurl","uhturt","hturlt","ngurlt","nghtt"] },
   { id:"couples", label:"Couplés", keys:null },
@@ -574,8 +575,10 @@ function tensorModes(m){
     uudom: `émetteur × domaine × ${t}`,
     uht: `émetteur × hashtag × ${t}`,
     ubigram: `émetteur × n-gramme × ${t}`,
+    uemb: `émetteur × cluster embedding × ${t}`,
     utrigram: `émetteur × trigramme × ${t}`,
     ubigram_orig: `émetteur × n-gramme (hors RT) × ${t}`,
+    uemb_orig: `émetteur × cluster embedding (hors RT) × ${t}`,
     utrigram_orig: `émetteur × trigramme (hors RT) × ${t}`,
     uurlt_orig: `émetteur × URL (hors RT) × ${t}`,
     uudom_orig: `émetteur × domaine (hors RT) × ${t}`,
@@ -623,8 +626,10 @@ const CFG_BLURBS = {
   uudom: "Comme uurlt au niveau du site (bfmtv.com…). Familles de sources.",
   uht: "Qui utilise quels tags. Cadres lexicaux de campagne / collectifs.",
   ubigram: "MID = n-grammes candidats (n=2..4, PMI + longest-match). Sync lexicale.",
+  uemb: "MID = clusters KMeans sur embeddings MiniLM (paraphrase-multilingual) — pendant sémantique des n-grammes.",
   utrigram: "MID = trigramme (3 lemmes) : formules copiées, plus spécifiques.",
   ubigram_orig: "N-grammes candidats sur tweets propres seulement (hors RT).",
+  uemb_orig: "Clusters embedding sur tweets propres seulement (hors RT).",
   utrigram_orig: "Trigrammes sur tweets propres seulement (hors RT).",
   uurlt_orig: "URLs en publication propre seulement (hors RT).",
   uudom_orig: "Domaines d’URL en publication propre seulement (hors RT).",
@@ -738,9 +743,9 @@ function buildConfigsPanel(){
   const el = document.getElementById("configsBody");
   if (!el) return;
   const groups = [
-    { h:"Objets (RT inclus)", keys:["uut","uurlt","uudom","uht","ubigram","utrigram"] },
+    { h:"Objets (RT inclus)", keys:["uut","uurlt","uudom","uht","ubigram","uemb","utrigram"] },
     { h:"Hors RT — production propre (et co-RT)",
-      keys:["uurlt_orig","uudom_orig","uht_orig","ubigram_orig","utrigram_orig","ucort","umed_orig","umedurl_orig"] },
+      keys:["uurlt_orig","uudom_orig","uht_orig","ubigram_orig","uemb_orig","utrigram_orig","ucort","umed_orig","umedurl_orig"] },
     { h:"Profils — bio & date de création",
       keys:["ucd","ucdrt","ucdng","ubio","ubio_ht","uname"] },
     { h:"Axes alternatifs — sans temps (u×o×o) ou sans users (o×o×t)",
