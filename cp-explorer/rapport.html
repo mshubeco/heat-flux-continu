@@ -224,6 +224,15 @@ table.actor-metrics .excl-tag {
   margin:0 0 10px; padding:8px 12px; border-radius:10px;
   background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:13px;
 }
+.comp-analyse {
+  margin:0 0 12px; padding:12px 14px; border-radius:10px;
+  background:#f3f7f8; border:1px solid var(--line);
+  font-size:13.5px; line-height:1.5; color:var(--ink);
+}
+.comp-analyse .tag {
+  display:inline-block; margin:0 0 6px; font:650 10px/1 "Segoe UI",system-ui,sans-serif;
+  text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
+}
 .mid-sparse-hint {
   margin:0 0 8px; font-size:12px; color:var(--muted);
 }
@@ -468,7 +477,7 @@ tr:hover td { background:#f7fafb; }
   <p class="footer">Généré par <code>build_rapport.py</code> · explorateur interactif : <a href="index.html">index.html</a></p>
 </div>
 
-<script src="data.js?v=59994894"></script>
+<script src="data.js?v=60183746"></script>
 <script>
 const DATA = window.HEAT_CP;
 const DATA_HOUR = window.HEAT_CP_HOUR || null;
@@ -2165,8 +2174,10 @@ function fillCompBrief(dk, c, col, midLabel, m){
     ? ` · ${c.mid2.length} ${esc(String(mid2Lab||"MID₂").toLowerCase())}`
     : "";
   const armCos = met.arm_cos;
+  const phrase = c.phrase_analyse || "";
   el.innerHTML = `
     ${weak?`<div class="comp-weak-banner">Rang faible (&lt;1&nbsp;% du signal Kruskal) — à lire avec prudence (bruit / résidu).</div>`:""}
+    ${phrase?`<div class="comp-analyse"><div class="tag">Lecture</div>${esc(phrase)}</div>`:""}
     <div class="comp-brief-kpis">
       <span class="chip" style="background:${col};color:#fff">C${c.id}</span>
       ${pct!=null?`<span class="comp-signal" title="Part du signal Kruskal |λ|/Σ|λ|">${pct}% du signal</span>`:""}

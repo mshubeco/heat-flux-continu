@@ -239,6 +239,15 @@ table.actor-metrics .excl-tag {
   margin:0 0 10px; padding:8px 12px; border-radius:10px;
   background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:13px;
 }
+.comp-analyse {
+  margin:0 0 12px; padding:12px 14px; border-radius:10px;
+  background:#f3f7f8; border:1px solid var(--line);
+  font-size:13.5px; line-height:1.5; color:var(--ink);
+}
+.comp-analyse .tag {
+  display:inline-block; margin:0 0 6px; font:650 10px/1 "Segoe UI",system-ui,sans-serif;
+  text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
+}
 .mid-sparse-hint {
   margin:0 0 8px; font-size:12px; color:var(--muted);
 }
@@ -2180,8 +2189,10 @@ function fillCompBrief(dk, c, col, midLabel, m){
     ? ` · ${c.mid2.length} ${esc(String(mid2Lab||"MID₂").toLowerCase())}`
     : "";
   const armCos = met.arm_cos;
+  const phrase = c.phrase_analyse || "";
   el.innerHTML = `
     ${weak?`<div class="comp-weak-banner">Rang faible (&lt;1&nbsp;% du signal Kruskal) — à lire avec prudence (bruit / résidu).</div>`:""}
+    ${phrase?`<div class="comp-analyse"><div class="tag">Lecture</div>${esc(phrase)}</div>`:""}
     <div class="comp-brief-kpis">
       <span class="chip" style="background:${col};color:#fff">C${c.id}</span>
       ${pct!=null?`<span class="comp-signal" title="Part du signal Kruskal |λ|/Σ|λ|">${pct}% du signal</span>`:""}
@@ -3148,6 +3159,199 @@ else {
 """
 
 
+_MEDIA_SN = {
+    "bfmtv", "franceinfo", "europe1", "le_parisien", "cnews", "lemondefr", "libe",
+    "lefigaro", "aftp", "reuters", "afpfr", "rte", "meteofrance", "lachainemeteo",
+    "sudradio", "lci", "tf1", "france2", "france3", "rmc", "rtlfrance", "huffpost",
+    "mediapart", "humanitefr", "ouestfrance", "ladepeche", "actufr", "meteoexpress",
+}
+
+
+def phrase_analyse_composante(m: dict, c: dict) -> str:
+    """Phrase d’analyse en langage naturel pour une composante (données payload uniquement)."""
+
+    def _sn(u: dict) -> str:
+        return str(u.get("label") or u.get("id") or "").lstrip("@").lower()
+
+    def _year(u: dict) -> int | None:
+        for k in ("account_created_at", "account_created_day"):
+            v = u.get(k)
+            if v and str(v) not in ("unknown", "—", "None"):
+                try:
+                    return int(str(v)[:4])
+                except Exception:
+                    pass
+        return None
+
+    def _role(u: dict) -> str:
+        s = _sn(u)
+        if s in _MEDIA_SN or s.startswith("actufr") or "meteo" in s:
+            return "média / compte info-météo"
+        share = u.get("share_rt")
+        ntw = u.get("n_tweets") or 0
+        if share is None:
+            return ""
+        if share >= 0.7:
+            return "relais (fort % RT)"
+        if share <= 0.15 and ntw >= 20:
+            return "production surtout originale"
+        if share <= 0.15:
+            return "peu de RT dans le corpus"
+        return "activité mixte"
+
+    def _recent(u: dict) -> bool:
+        y = _year(u)
+        if y is None or y < 2024:
+            return False
+        return _sn(u) not in _MEDIA_SN
+
+    def _labs(rows, n=3) -> list[str]:
+        out = []
+        for r in (rows or [])[:n]:
+            lab = str(r.get("label") or r.get("id") or "?").replace("\n", " ").strip()
+            if len(lab) > 55:
+                lab = lab[:52] + "…"
+            out.append(lab)
+        return out
+
+    def _short_mid(lab) -> str:
+        return str(lab or "objets").replace("(tenseur 1)", "").replace("(tenseur 2)", "").strip()
+
+    cid = c.get("id")
+    pct = c.get("signal_pct")
+    met = c.get("metrics") or {}
+    peak = met.get("peak") or "—"
+    lag = met.get("lag_days")
+    lag_u = met.get("lag_unit") or "j"
+    gini_u = met.get("gini_users")
+    gini_m = met.get("gini_mid")
+    weak = bool(c.get("weak_signal") or (pct is not None and float(pct) < 1))
+    relaxed = bool(met.get("magnitude_relaxed"))
+    users = [u for u in (c.get("users") or []) if not u.get("below_magnitude")]
+    mid = c.get("mid") or []
+    mid2 = c.get("mid2") or []
+    mid_lab = _short_mid(m.get("mid_label") or "objets")
+    mid2_lab = _short_mid(m.get("mid2_label") or "bras 2")
+    coupled = bool(m.get("coupled"))
+    has_users = m.get("has_users", True)
+    has_time = m.get("has_time", True)
+
+    objs = _labs(mid, 3)
+    objs2 = _labs(mid2, 3)
+
+    hub = None
+    if users:
+        w0 = float(users[0].get("w") or 0)
+        w1 = float(users[1].get("w") or 0) if len(users) > 1 else 0
+        if len(users) == 1 or (gini_u is not None and gini_u >= 0.55) or (w1 > 0 and w0 >= 2.2 * w1):
+            hub = users[0]
+
+    if weak:
+        open_ = f"Dans C{cid} ({pct}% du signal), rang résiduel (<1%)"
+    else:
+        open_ = f"Dans C{cid} ({pct}% du signal)"
+
+    if has_time:
+        tbit = f"le pic d’activité du facteur temporel se situe au {peak}"
+        if coupled and lag is not None:
+            try:
+                lf = float(lag)
+            except Exception:
+                lf = 0.0
+            if lf <= -1:
+                tbit += (
+                    f", avec le bras « {mid_lab} » en avance d’environ {abs(lf):.0f}{lag_u} "
+                    f"sur le bras « {mid2_lab} »"
+                )
+            elif lf >= 1:
+                tbit += (
+                    f", avec le bras « {mid2_lab} » en avance d’environ {lf:.0f}{lag_u} "
+                    f"sur le bras « {mid_lab} »"
+                )
+            else:
+                tbit += ", pics des deux bras synchrones"
+    else:
+        tbit = f"tenseur sans axe temps d’activité (facteur C = {m.get('mode2_label') or 'mode 3'})"
+
+    if not has_users:
+        a0 = _labs(users, 3) if users else []
+        abit = f"le facteur A (non-émetteurs) met en avant « {' », « '.join(a0 or objs[:2])} »"
+    elif not users:
+        abit = "aucun émetteur n’est retenu au filtre d’ordre de grandeur"
+    elif hub is not None:
+        role = _role(hub)
+        abit = f"l’émetteur qui domine est {hub.get('label')}"
+        if role:
+            abit += f" ({role})"
+        if _recent(hub):
+            abit += ", compte récent"
+        others = users[1:3]
+        if others:
+            abit += " ; autour de lui : " + ", ".join(
+                f"{u.get('label')} ({_role(u)})" if _role(u) else str(u.get("label"))
+                for u in others
+            )
+    else:
+        listed = []
+        for u in users[:3]:
+            role = _role(u)
+            listed.append(f"{u.get('label')} ({role})" if role else str(u.get("label")))
+        prefix = (
+            "un petit noyau d’émetteurs"
+            if (relaxed and len(users) <= 6)
+            else "les émetteurs mis en avant sont"
+        )
+        abit = prefix + " " + ", ".join(listed)
+
+    if coupled:
+        obit = ""
+        if objs:
+            obit += f"côté {mid_lab}, dominent « {' », « '.join(objs)} »"
+        if objs2:
+            sep = " ; " if obit else ""
+            obit += f"{sep}côté {mid2_lab}, « {' », « '.join(objs2)} »"
+        caution = (
+            " co-activation via le USER partagé, sans impliquer un lien social "
+            "direct entre tous les tops"
+        )
+    else:
+        obit = (
+            f"les {mid_lab.lower()} dominants sont « {' », « '.join(objs)} »"
+            if objs
+            else "peu d’objets MID au-dessus du bruit"
+        )
+        caution = ""
+
+    note = ""
+    if gini_m is not None and gini_m >= 0.5:
+        note = " profil d’objets concentré"
+    elif gini_m is not None and gini_m <= 0.15 and len(objs) >= 3:
+        note = " profil d’objets plutôt diffus"
+
+    s = f"{open_}, {tbit} : {abit}"
+    if obit:
+        s += f" ; {obit}"
+    if caution:
+        s += f" —{caution}"
+    if note:
+        s += f" ({note.strip()})"
+    if not s.endswith("."):
+        s += "."
+    return s.replace("  ", " ").replace(" ;  ;", " ;")
+
+
+def inject_phrases_analyse(data: dict) -> bool:
+    """Attache `phrase_analyse` à chaque composante."""
+    changed = False
+    for m in data.get("modalities") or []:
+        for c in m.get("components") or []:
+            ph = phrase_analyse_composante(m, c)
+            if c.get("phrase_analyse") != ph:
+                c["phrase_analyse"] = ph
+                changed = True
+    return changed
+
+
 def inject_signal_pct(data: dict) -> bool:
     """Injecte signal_pct sur chaque composante si absent (proxy masse acteurs×objets).
 
@@ -3189,16 +3393,18 @@ def write_reports(out_dir: Path, hour_dir: Path | None = None) -> list[Path]:
     if not payload_path.is_file():
         raise SystemExit(f"payload.json introuvable dans {out_dir}")
     data = json.loads(payload_path.read_text(encoding="utf-8"))
-    if inject_signal_pct(data):
-        payload_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    changed_day = inject_signal_pct(data) | inject_phrases_analyse(data)
+    if changed_day:
+        payload_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     hour_data = None
     if hour_dir is not None:
         hp = hour_dir.resolve() / "payload.json"
         if not hp.is_file():
             raise SystemExit(f"payload.json horaire introuvable dans {hour_dir}")
         hour_data = json.loads(hp.read_text(encoding="utf-8"))
-        if inject_signal_pct(hour_data):
-            hp.write_text(json.dumps(hour_data, ensure_ascii=False, indent=2), encoding="utf-8")
+        changed_h = inject_signal_pct(hour_data) | inject_phrases_analyse(hour_data)
+        if changed_h:
+            hp.write_text(json.dumps(hour_data, ensure_ascii=False), encoding="utf-8")
 
     js = out_dir / "data.js"
     # Préserver HEAT_CP_HOUR déjà présent dans data.js si pas de --hour-out
@@ -3207,13 +3413,13 @@ def write_reports(out_dir: Path, hour_dir: Path | None = None) -> list[Path]:
         txt = js.read_text(encoding="utf-8")
         if "window.HEAT_CP_HOUR" in txt:
             hour_blob = "\n" + txt[txt.index("window.HEAT_CP_HOUR") :]
-            # Réinjecter % signal dans le blob horaire si possible
+            # Réinjecter % signal + phrases dans le blob horaire si possible
             try:
                 hour_json = txt[txt.index("window.HEAT_CP_HOUR") :].split("=", 1)[1].strip()
                 if hour_json.endswith(";"):
                     hour_json = hour_json[:-1]
                 hd = json.loads(hour_json)
-                if inject_signal_pct(hd):
+                if inject_signal_pct(hd) | inject_phrases_analyse(hd):
                     hour_blob = "\nwindow.HEAT_CP_HOUR = " + json.dumps(hd, ensure_ascii=False) + ";"
             except Exception:
                 pass

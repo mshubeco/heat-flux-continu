@@ -213,6 +213,9 @@ Couplage : seulement avec `--with-coupled`.
 
 ## Historique
 
+- 2026-12-02 — `phrase_analyse` injectée dans payload + bloc « Lecture » sous chaque Ck du rapport HTML (`build_rapport.phrase_analyse_composante`).
+- 2026-12-02 — Canvas émetteurs retenus vs sous-seuil : `canvases/heat-cp-emetteurs-retenus-exclus.canvas.tsx` (P1 jour, 1611 comptes).
+- 2026-12-02 — Phrases d’analyse Ck (P1 jour) : `2026-12-02_phrases_analyse_composantes_cp_p1_day.md` (40 modalités × R).
 - 2026-12-02 — Couplés (suite) : `mulot_rank` (CSV↔UI) ; seuil acteurs assoupli si &lt;5 ; labels uniques ; `weak_signal` (&lt;1%) ; KPI/MID₂ ; légendes bras 1/2 ; lag h→j ; réseau MID₁∪MID₂ ; `arm_cos` ; cache-bust `data.js?v=`.
 - 2026-12-02 — Couplés : alignement de signe A↔A2 avant moyenne (évite rang à acteurs nuls) ; UI A×B sans overflow Plotly ; `repair_coupled_A.py`.
 - 2026-12-02 — Composantes C1…CR triées par |λ| Kruskal décroissant (ALS ne garantit pas l’ordre).
