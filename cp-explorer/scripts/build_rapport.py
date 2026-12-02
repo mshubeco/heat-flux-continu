@@ -240,20 +240,64 @@ table.actor-metrics .excl-tag {
   background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:13px;
 }
 .comp-analyse {
-  margin:0 0 12px; padding:12px 14px; border-radius:10px;
-  background:#f3f7f8; border:1px solid var(--line);
-  font-size:13.5px; line-height:1.5; color:var(--ink);
+  margin:0 0 14px; padding:0; border-radius:12px;
+  background:#fff; border:1px solid var(--line);
+  overflow:hidden; font-size:13.5px; line-height:1.45; color:var(--ink);
 }
-.comp-analyse .tag {
-  display:block; margin:0 0 6px; font:650 10px/1 "Segoe UI",system-ui,sans-serif;
+.comp-analyse .lec-head {
+  display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center;
+  padding:10px 14px; background:#f3f7f8; border-bottom:1px solid var(--line);
+}
+.comp-analyse .lec-head .tag {
+  margin:0; font:650 10px/1 "Segoe UI",system-ui,sans-serif;
   text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
 }
-.comp-analyse-list { margin:16px 0 0; }
+.comp-analyse .lec-head .lec-title {
+  font:650 14px/1.25 "Segoe UI",system-ui,sans-serif;
+}
+.comp-analyse .lec-head .lec-pct {
+  margin-left:auto; font:650 12px/1 "Segoe UI",system-ui,sans-serif;
+  color:#0f6e6a; background:#e7f3f2; padding:4px 8px; border-radius:999px;
+}
+.comp-analyse .lec-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:0; border-bottom:1px solid var(--line);
+}
+.comp-analyse .lec-cell {
+  padding:10px 14px; border-right:1px solid var(--line);
+  min-width:0;
+}
+.comp-analyse .lec-cell:last-child { border-right:0; }
+.comp-analyse .lec-k {
+  display:block; margin:0 0 6px;
+  font:650 10px/1 "Segoe UI",system-ui,sans-serif;
+  text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
+}
+.comp-analyse .lec-v { font-size:13px; color:var(--ink); }
+.comp-analyse .lec-chips { display:flex; flex-wrap:wrap; gap:5px; }
+.comp-analyse .lec-chip {
+  display:inline-block; max-width:100%;
+  padding:3px 8px; border-radius:8px; background:#f3f7f8;
+  border:1px solid #e2e8ee; font-size:12px; line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.comp-analyse .lec-chip .sub {
+  display:block; font-size:10px; color:var(--muted); font-weight:500;
+}
+.comp-analyse .lec-foot {
+  padding:10px 14px; background:#fafbfc; font-size:12.5px; color:#3d4a54;
+}
+.comp-analyse .lec-foot b { color:var(--ink); }
+.comp-analyse .lec-foot .no {
+  margin-top:6px; padding-top:6px; border-top:1px dashed #e2e8ee;
+  color:#7a3b12;
+}
+.comp-analyse-list { margin:16px 0 0; display:grid; gap:12px; }
 .comp-analyse-list > h4 {
-  margin:0 0 10px; font:650 13px/1.3 "Segoe UI",system-ui,sans-serif; color:var(--ink);
+  margin:0; font:650 13px/1.3 "Segoe UI",system-ui,sans-serif; color:var(--ink);
 }
 .comp-analyse .goto-c {
-  display:inline-block; margin-top:8px; border:0; background:transparent;
+  display:inline-block; margin:0 0 10px 14px; border:0; background:transparent;
   color:var(--accent, #0f6e6a); font:650 12px/1.2 "Segoe UI",system-ui,sans-serif;
   cursor:pointer; padding:0; text-decoration:underline;
 }
@@ -2092,15 +2136,8 @@ function paintMod(grain, key){
   const phrasesEl = document.getElementById("phrases-"+dk);
   if (phrasesEl) {
     const blocks = (m.components||[]).map(c => {
-      const phrase = c.phrase_analyse || "";
-      if (!phrase) return "";
-      const pct = compSignalPct(c);
-      const pctLab = pct!=null ? ` · ${pct}%` : "";
-      return `<div class="comp-analyse" id="phrase-${dk}-c${c.id}">
-        <div class="tag">C${c.id}${pctLab} · Lecture</div>
-        ${esc(phrase)}
-        <button type="button" class="goto-c" data-goto-c="${c.id}">Ouvrir C${c.id}</button>
-      </div>`;
+      const html = renderLectureCard(c, m, {goto:true, dk});
+      return html ? `<div id="phrase-${dk}-c${c.id}">${html}</div>` : "";
     }).filter(Boolean);
     phrasesEl.innerHTML = blocks.length
       ? `<h4>Lecture par composante</h4>${blocks.join("")}`
@@ -2211,6 +2248,40 @@ function compSignalPct(c){
   if (v==null || Number.isNaN(Number(v))) return null;
   return Math.round(Number(v) * 10) / 10;
 }
+function renderLectureCard(c, m, {goto=false, dk=""}={}){
+  const lec = c.lecture || null;
+  if (!lec && !(c.phrase_analyse)) return "";
+  if (!lec) {
+    return `<div class="comp-analyse"><div class="lec-head"><span class="tag">Lecture</span></div>
+      <div class="lec-foot">${esc(c.phrase_analyse||"")}</div></div>`;
+  }
+  const pct = lec.pct!=null ? lec.pct : compSignalPct(c);
+  const chipsU = (lec.emetteurs||[]).map(u => {
+    const lab = entityLink(u.label);
+    const sub = [u.hub?"dominant":"", u.role||""].filter(Boolean).join(" · ");
+    return `<span class="lec-chip">${lab}${sub?`<span class="sub">${esc(sub)}</span>`:""}</span>`;
+  }).join("") || `<span class="lec-chip">—</span>`;
+  const chipsM = (items) => (items||[]).map(t => `<span class="lec-chip">${esc(t)}</span>`).join("") || `<span class="lec-chip">—</span>`;
+  const mid2 = lec.mid2;
+  return `<div class="comp-analyse">
+    <div class="lec-head">
+      <span class="tag">Lecture</span>
+      <span class="lec-title">${esc(lec.titre||("C"+c.id))}</span>
+      ${pct!=null?`<span class="lec-pct">${pct}% du signal</span>`:""}
+    </div>
+    <div class="lec-grid">
+      <div class="lec-cell"><span class="lec-k">Quand</span><div class="lec-v">${esc(lec.quand||"—")}</div></div>
+      <div class="lec-cell"><span class="lec-k">Émetteurs (facteur A)</span><div class="lec-chips">${chipsU}</div></div>
+      <div class="lec-cell"><span class="lec-k">${esc((lec.mid1&&lec.mid1.label)||(m&&m.mid_label)||"Objets")}</span><div class="lec-chips">${chipsM(lec.mid1&&lec.mid1.items)}</div></div>
+      ${mid2?`<div class="lec-cell"><span class="lec-k">${esc(mid2.label||"Bras 2")}</span><div class="lec-chips">${chipsM(mid2.items)}</div></div>`:""}
+    </div>
+    <div class="lec-foot">
+      <div><b>Ce que ça dit</b> — ${esc(lec.implique||"")}</div>
+      <div class="no"><b>Ce que ça ne dit pas</b> — ${esc(lec.nimplique||"")}</div>
+    </div>
+    ${goto?`<button type="button" class="goto-c" data-goto-c="${c.id}">Ouvrir C${c.id}</button>`:""}
+  </div>`;
+}
 function fillCompBrief(dk, c, col, midLabel, m){
   const el = document.getElementById(`cbrief-${dk}-c${c.id}`);
   if (!el) return;
@@ -2225,10 +2296,9 @@ function fillCompBrief(dk, c, col, midLabel, m){
     ? ` · ${c.mid2.length} ${esc(String(mid2Lab||"MID₂").toLowerCase())}`
     : "";
   const armCos = met.arm_cos;
-  const phrase = c.phrase_analyse || "";
   el.innerHTML = `
     ${weak?`<div class="comp-weak-banner">Rang faible (&lt;1&nbsp;% du signal Kruskal) — à lire avec prudence (bruit / résidu).</div>`:""}
-    ${phrase?`<div class="comp-analyse"><div class="tag">Lecture</div>${esc(phrase)}</div>`:""}
+    ${renderLectureCard(c, m)}
     <div class="comp-brief-kpis">
       <span class="chip" style="background:${col};color:#fff">C${c.id}</span>
       ${pct!=null?`<span class="comp-signal" title="Part du signal Kruskal |λ|/Σ|λ|">${pct}% du signal</span>`:""}
@@ -2471,13 +2541,50 @@ table.actor-metrics .excl-tag {
   background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:13px;
 }
 .comp-analyse {
-  margin:0 0 12px; padding:12px 14px; border-radius:10px;
-  background:#f3f7f8; border:1px solid var(--line);
-  font-size:13.5px; line-height:1.5; color:var(--ink);
+  margin:0 0 14px; padding:0; border-radius:12px;
+  background:#fff; border:1px solid var(--line);
+  overflow:hidden; font-size:13.5px; line-height:1.45; color:var(--ink);
 }
-.comp-analyse .tag {
-  display:inline-block; margin:0 0 6px; font:650 10px/1 "Segoe UI",system-ui,sans-serif;
+.comp-analyse .lec-head {
+  display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center;
+  padding:10px 14px; background:#f3f7f8; border-bottom:1px solid var(--line);
+}
+.comp-analyse .lec-head .tag {
+  margin:0; font:650 10px/1 "Segoe UI",system-ui,sans-serif;
   text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
+}
+.comp-analyse .lec-head .lec-title { font:650 14px/1.25 "Segoe UI",system-ui,sans-serif; }
+.comp-analyse .lec-head .lec-pct {
+  margin-left:auto; font:650 12px/1 "Segoe UI",system-ui,sans-serif;
+  color:#0f6e6a; background:#e7f3f2; padding:4px 8px; border-radius:999px;
+}
+.comp-analyse .lec-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:0;
+  border-bottom:1px solid var(--line);
+}
+.comp-analyse .lec-cell { padding:10px 14px; border-right:1px solid var(--line); min-width:0; }
+.comp-analyse .lec-cell:last-child { border-right:0; }
+.comp-analyse .lec-k {
+  display:block; margin:0 0 6px; font:650 10px/1 "Segoe UI",system-ui,sans-serif;
+  text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
+}
+.comp-analyse .lec-v { font-size:13px; }
+.comp-analyse .lec-chips { display:flex; flex-wrap:wrap; gap:5px; }
+.comp-analyse .lec-chip {
+  display:inline-block; max-width:100%; padding:3px 8px; border-radius:8px;
+  background:#f3f7f8; border:1px solid #e2e8ee; font-size:12px; line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.comp-analyse .lec-chip .sub { display:block; font-size:10px; color:var(--muted); font-weight:500; }
+.comp-analyse .lec-foot { padding:10px 14px; background:#fafbfc; font-size:12.5px; color:#3d4a54; }
+.comp-analyse .lec-foot b { color:var(--ink); }
+.comp-analyse .lec-foot .no {
+  margin-top:6px; padding-top:6px; border-top:1px dashed #e2e8ee; color:#7a3b12;
+}
+.comp-analyse .goto-c {
+  display:inline-block; margin:0 0 10px 14px; border:0; background:transparent;
+  color:var(--accent, #0f6e6a); font:650 12px/1.2 "Segoe UI",system-ui,sans-serif;
+  cursor:pointer; padding:0; text-decoration:underline;
 }
 .mid-sparse-hint { margin:0 0 8px; font-size:12px; color:var(--muted); }
 .comp-brief-cols.cols3 { grid-template-columns:1fr 1fr 1fr; }
@@ -2662,6 +2769,39 @@ else {
     if (looksLikeWeb(label)) return webLink(label);
     return esc(label);
   }
+  function renderLectureCard(c, m){
+    const lec = c.lecture || null;
+    if (!lec && !(c.phrase_analyse)) return "";
+    if (!lec) {
+      return `<div class="comp-analyse"><div class="lec-head"><span class="tag">Lecture</span></div>
+        <div class="lec-foot">${esc(c.phrase_analyse||"")}</div></div>`;
+    }
+    const pct = lec.pct ?? c.signal_pct ?? c.metrics?.signal_pct;
+    const chipsU = (lec.emetteurs||[]).map(u => {
+      const lab = entityLink(u.label);
+      const sub = [u.hub?"dominant":"", u.role||""].filter(Boolean).join(" · ");
+      return `<span class="lec-chip">${lab}${sub?`<span class="sub">${esc(sub)}</span>`:""}</span>`;
+    }).join("") || `<span class="lec-chip">—</span>`;
+    const chipsM = (items) => (items||[]).map(t => `<span class="lec-chip">${esc(t)}</span>`).join("") || `<span class="lec-chip">—</span>`;
+    const mid2 = lec.mid2;
+    return `<div class="comp-analyse">
+      <div class="lec-head">
+        <span class="tag">Lecture</span>
+        <span class="lec-title">${esc(lec.titre||("C"+c.id))}</span>
+        ${pct!=null?`<span class="lec-pct">${pct}% du signal</span>`:""}
+      </div>
+      <div class="lec-grid">
+        <div class="lec-cell"><span class="lec-k">Quand</span><div class="lec-v">${esc(lec.quand||"—")}</div></div>
+        <div class="lec-cell"><span class="lec-k">Émetteurs (facteur A)</span><div class="lec-chips">${chipsU}</div></div>
+        <div class="lec-cell"><span class="lec-k">${esc((lec.mid1&&lec.mid1.label)||m.mid_label||"Objets")}</span><div class="lec-chips">${chipsM(lec.mid1&&lec.mid1.items)}</div></div>
+        ${mid2?`<div class="lec-cell"><span class="lec-k">${esc(mid2.label||"Bras 2")}</span><div class="lec-chips">${chipsM(mid2.items)}</div></div>`:""}
+      </div>
+      <div class="lec-foot">
+        <div><b>Ce que ça dit</b> — ${esc(lec.implique||"")}</div>
+        <div class="no"><b>Ce que ça ne dit pas</b> — ${esc(lec.nimplique||"")}</div>
+      </div>
+    </div>`;
+  }
   const modes = m.modes || MODES[m.key] || m.label || m.key;
   document.getElementById("title").textContent = modes + " · " + m.key;
   document.getElementById("modesBox").innerHTML = modes
@@ -2782,11 +2922,10 @@ else {
     const pctChip = (pct!=null && !Number.isNaN(Number(pct)))
       ? `<span class="comp-signal">${Math.round(Number(pct)*10)/10}% du signal</span>` : "";
     const weak = c.weak_signal || (pct!=null && Number(pct) < 1);
-    const phrase = c.phrase_analyse || "";
     return `<div class="subpanel" data-c="${c.id}" ${i? "hidden":""}>
       <div class="comp-brief">
         ${weak?`<div class="comp-weak-banner">Rang faible (&lt;1&nbsp;% du signal Kruskal) — à lire avec prudence (bruit / résidu).</div>`:""}
-        ${phrase?`<div class="comp-analyse"><div class="tag">Lecture</div>${esc(phrase)}</div>`:""}
+        ${renderLectureCard(c, m)}
         <div class="comp-brief-kpis">
           <span class="chip" style="background:${col};color:#fff">C${c.id}</span>
           ${pctChip}
@@ -3216,26 +3355,16 @@ _MEDIA_SN = {
 }
 
 
-def phrase_analyse_composante(m: dict, c: dict) -> str:
-    """Phrase d’analyse en langage naturel pour une composante (données payload uniquement)."""
+def lecture_composante(m: dict, c: dict) -> dict:
+    """Lecture structurée d’une composante CP (payload) — limites d’interprétation explicites."""
 
     def _sn(u: dict) -> str:
         return str(u.get("label") or u.get("id") or "").lstrip("@").lower()
 
-    def _year(u: dict) -> int | None:
-        for k in ("account_created_at", "account_created_day"):
-            v = u.get(k)
-            if v and str(v) not in ("unknown", "—", "None"):
-                try:
-                    return int(str(v)[:4])
-                except Exception:
-                    pass
-        return None
-
     def _role(u: dict) -> str:
         s = _sn(u)
         if s in _MEDIA_SN or s.startswith("actufr") or "meteo" in s:
-            return "média / compte info-météo"
+            return "média / info-météo"
         share = u.get("share_rt")
         ntw = u.get("n_tweets") or 0
         if share is None:
@@ -3243,23 +3372,17 @@ def phrase_analyse_composante(m: dict, c: dict) -> str:
         if share >= 0.7:
             return "relais (fort % RT)"
         if share <= 0.15 and ntw >= 20:
-            return "production surtout originale"
+            return "surtout original"
         if share <= 0.15:
-            return "peu de RT dans le corpus"
-        return "activité mixte"
-
-    def _recent(u: dict) -> bool:
-        y = _year(u)
-        if y is None or y < 2024:
-            return False
-        return _sn(u) not in _MEDIA_SN
+            return "peu de RT"
+        return "mixte"
 
     def _labs(rows, n=3) -> list[str]:
         out = []
         for r in (rows or [])[:n]:
             lab = str(r.get("label") or r.get("id") or "?").replace("\n", " ").strip()
-            if len(lab) > 55:
-                lab = lab[:52] + "…"
+            if len(lab) > 48:
+                lab = lab[:45] + "…"
             out.append(lab)
         return out
 
@@ -3288,113 +3411,132 @@ def phrase_analyse_composante(m: dict, c: dict) -> str:
     objs = _labs(mid, 3)
     objs2 = _labs(mid2, 3)
 
-    hub = None
-    if users:
-        w0 = float(users[0].get("w") or 0)
-        w1 = float(users[1].get("w") or 0) if len(users) > 1 else 0
-        if len(users) == 1 or (gini_u is not None and gini_u >= 0.55) or (w1 > 0 and w0 >= 2.2 * w1):
-            hub = users[0]
-
-    if weak:
-        open_ = f"Dans C{cid} ({pct}% du signal), rang résiduel (<1%)"
-    else:
-        open_ = f"Dans C{cid} ({pct}% du signal)"
-
+    # --- Quand ---
     if has_time:
-        tbit = f"le pic d’activité du facteur temporel se situe au {peak}"
+        quand = f"Pic facteur temps : {peak}"
         if coupled and lag is not None:
             try:
                 lf = float(lag)
             except Exception:
                 lf = 0.0
             if lf <= -1:
-                tbit += (
-                    f", avec le bras « {mid_lab} » en avance d’environ {abs(lf):.0f}{lag_u} "
-                    f"sur le bras « {mid2_lab} »"
-                )
+                quand += f" · bras « {mid_lab} » en avance ≈ {abs(lf):.0f}{lag_u}"
             elif lf >= 1:
-                tbit += (
-                    f", avec le bras « {mid2_lab} » en avance d’environ {lf:.0f}{lag_u} "
-                    f"sur le bras « {mid_lab} »"
-                )
+                quand += f" · bras « {mid2_lab} » en avance ≈ {lf:.0f}{lag_u}"
             else:
-                tbit += ", pics des deux bras synchrones"
+                quand += " · pics T₁/T₂ proches (pas = même instant pour chaque pub)"
+        quand_detail = (
+            "Le pic est celui du facteur temporel du rang (poids C), "
+            "pas la preuve que chaque top user a agi ce jour-là sur chaque top objet."
+        )
     else:
-        tbit = f"tenseur sans axe temps d’activité (facteur C = {m.get('mode2_label') or 'mode 3'})"
+        quand = f"Sans temps d’activité (facteur C = {m.get('mode2_label') or 'mode 3'})"
+        quand_detail = ""
 
+    # --- Qui ---
+    emetteurs = []
+    hub = None
+    if users:
+        w0 = float(users[0].get("w") or 0)
+        w1 = float(users[1].get("w") or 0) if len(users) > 1 else 0
+        if len(users) == 1 or (gini_u is not None and gini_u >= 0.55) or (w1 > 0 and w0 >= 2.2 * w1):
+            hub = users[0]
+    for u in users[:4]:
+        role = _role(u)
+        emetteurs.append({
+            "label": str(u.get("label") or u.get("id") or "?"),
+            "role": role,
+            "hub": hub is not None and u is hub,
+            "w": round(float(u.get("w") or 0), 3),
+        })
     if not has_users:
-        a0 = _labs(users, 3) if users else []
-        abit = f"le facteur A (non-émetteurs) met en avant « {' », « '.join(a0 or objs[:2])} »"
+        qui_note = "Facteur A = mode non-émetteur."
     elif not users:
-        abit = "aucun émetteur n’est retenu au filtre d’ordre de grandeur"
+        qui_note = "Aucun émetteur retenu (filtre d’ordre de grandeur)."
+    elif relaxed and len(users) <= 6:
+        qui_note = "Noyau réduit (seuil assoupli)."
     elif hub is not None:
-        role = _role(hub)
-        abit = f"l’émetteur qui domine est {hub.get('label')}"
-        if role:
-            abit += f" ({role})"
-        if _recent(hub):
-            abit += ", compte récent"
-        others = users[1:3]
-        if others:
-            abit += " ; autour de lui : " + ", ".join(
-                f"{u.get('label')} ({_role(u)})" if _role(u) else str(u.get("label"))
-                for u in others
-            )
+        qui_note = f"Régime dominé par {hub.get('label')} (forte concentration A)."
     else:
-        listed = []
-        for u in users[:3]:
-            role = _role(u)
-            listed.append(f"{u.get('label')} ({role})" if role else str(u.get("label")))
-        prefix = (
-            "un petit noyau d’émetteurs"
-            if (relaxed and len(users) <= 6)
-            else "les émetteurs mis en avant sont"
-        )
-        abit = prefix + " " + ", ".join(listed)
+        qui_note = "Plusieurs émetteurs à fort poids A sur ce rang."
 
-    if coupled:
-        obit = ""
-        if objs:
-            obit += f"côté {mid_lab}, dominent « {' », « '.join(objs)} »"
-        if objs2:
-            sep = " ; " if obit else ""
-            obit += f"{sep}côté {mid2_lab}, « {' », « '.join(objs2)} »"
-        caution = (
-            " co-activation via le USER partagé, sans impliquer un lien social "
-            "direct entre tous les tops"
-        )
-    else:
-        obit = (
-            f"les {mid_lab.lower()} dominants sont « {' », « '.join(objs)} »"
-            if objs
-            else "peu d’objets MID au-dessus du bruit"
-        )
-        caution = ""
-
-    note = ""
+    # --- Objets ---
+    mid1_block = {"label": mid_lab, "items": objs}
+    mid2_block = {"label": mid2_lab, "items": objs2} if coupled and objs2 else None
     if gini_m is not None and gini_m >= 0.5:
-        note = " profil d’objets concentré"
+        obj_note = "Profil objets concentré (Gini MID élevé)."
     elif gini_m is not None and gini_m <= 0.15 and len(objs) >= 3:
-        note = " profil d’objets plutôt diffus"
+        obj_note = "Profil objets plutôt diffus."
+    else:
+        obj_note = ""
 
-    s = f"{open_}, {tbit} : {abit}"
-    if obit:
-        s += f" ; {obit}"
-    if caution:
-        s += f" —{caution}"
-    if note:
-        s += f" ({note.strip()})"
-    if not s.endswith("."):
-        s += "."
-    return s.replace("  ", " ").replace(" ;  ;", " ;")
+    # --- Implication / non-implication (précision méthodologique) ---
+    if coupled:
+        implique = (
+            f"Rang CP couplé (USER partagé, MuLOT Map 0→0) : même profil d’émetteurs A "
+            f"explique à la fois le bras « {mid_lab} » et le bras « {mid2_lab} ». "
+            f"Les tops listés sont les variables à fort poids sur ce rang — co-activation "
+            f"dans le modèle (produit externe λ·A·B·C / λ·A·D·E), pas un graphe d’arêtes."
+        )
+        nimplique = (
+            "Cela n’implique pas que chaque compte top a utilisé chaque n-gramme et chaque URL "
+            "aux mêmes dates, ni un lien social direct entre tous les tops. "
+            "Chaque bras a son propre facteur objets (et son propre facteur temps T₁/T₂)."
+        )
+    else:
+        implique = (
+            "Rang CP simple : masse reconstruite là où émetteur × objet × temps "
+            "ont tous un fort poids sur ce rang (produit externe)."
+        )
+        nimplique = (
+            "Ce n’est pas « tous les tops users × tous les tops objets × toutes les dates du pic » "
+            "en co-occurrences observées : seuls certains triplets existent dans le tenseur."
+        )
+
+    titre = f"C{cid}"
+    if weak:
+        titre += " · rang résiduel"
+    precis = (
+        f"{titre}"
+        + (f" ({pct}% du signal)" if pct is not None else "")
+        + f" — {quand}. "
+        + (qui_note + " " if qui_note else "")
+        + nimplique.split(".")[0] + "."
+    )
+
+    return {
+        "titre": titre,
+        "pct": pct,
+        "weak": weak,
+        "quand": quand,
+        "quand_detail": quand_detail,
+        "emetteurs": emetteurs,
+        "qui_note": qui_note,
+        "mid1": mid1_block,
+        "mid2": mid2_block,
+        "obj_note": obj_note,
+        "implique": implique,
+        "nimplique": nimplique,
+        "precis": precis.replace("  ", " ").strip(),
+        "coupled": coupled,
+    }
+
+
+def phrase_analyse_composante(m: dict, c: dict) -> str:
+    """Compat : résumé textuel (précis) de la lecture structurée."""
+    return lecture_composante(m, c).get("precis") or ""
 
 
 def inject_phrases_analyse(data: dict) -> bool:
-    """Attache `phrase_analyse` à chaque composante."""
+    """Attache `lecture` (structurée) + `phrase_analyse` (précis) à chaque composante."""
     changed = False
     for m in data.get("modalities") or []:
         for c in m.get("components") or []:
-            ph = phrase_analyse_composante(m, c)
+            lec = lecture_composante(m, c)
+            ph = lec.get("precis") or ""
+            if c.get("lecture") != lec:
+                c["lecture"] = lec
+                changed = True
             if c.get("phrase_analyse") != ph:
                 c["phrase_analyse"] = ph
                 changed = True

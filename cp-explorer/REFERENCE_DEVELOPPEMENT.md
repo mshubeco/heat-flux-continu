@@ -213,8 +213,9 @@ Couplage : seulement avec `--with-coupled`.
 
 ## Historique
 
+- 2026-12-02 — Lectures structurées (`lecture` : Quand / A / MID₁ / MID₂ + « dit / ne dit pas ») — pas de pavé unique ; limite CP explicite (pas tous×tous×mêmes dates).
 - 2026-12-02 — CoupledALS : défaut aligné MuLOT README `Map(0→0)` (USER seul) ; `share_time` optionnel non activé.
-- 2026-12-02 — `phrase_analyse` dans payload + bloc « Lecture » sous chaque Ck ; listées aussi sous l’onglet Temps (tous rangs) du rapport multi-tenseurs (`build_rapport.phrase_analyse_composante`).
+- 2026-12-02 — `phrase_analyse` / `lecture` injectées dans payload + HTML (`build_rapport.lecture_composante`).
 - 2026-12-02 — Canvas émetteurs retenus vs sous-seuil : `canvases/heat-cp-emetteurs-retenus-exclus.canvas.tsx` (P1 jour, 1611 comptes).
 - 2026-12-02 — Phrases d’analyse Ck (P1 jour) : `2026-12-02_phrases_analyse_composantes_cp_p1_day.md` (40 modalités × R).
 - 2026-12-02 — Couplés (suite) : `mulot_rank` (CSV↔UI) ; seuil acteurs assoupli si &lt;5 ; labels uniques ; `weak_signal` (&lt;1%) ; KPI/MID₂ ; légendes bras 1/2 ; lag h→j ; réseau MID₁∪MID₂ ; `arm_cos` ; cache-bust `data.js?v=`.

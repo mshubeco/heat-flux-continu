@@ -137,13 +137,50 @@ table.actor-metrics .excl-tag {
   background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:13px;
 }
 .comp-analyse {
-  margin:0 0 12px; padding:12px 14px; border-radius:10px;
-  background:#f3f7f8; border:1px solid var(--line);
-  font-size:13.5px; line-height:1.5; color:var(--ink);
+  margin:0 0 14px; padding:0; border-radius:12px;
+  background:#fff; border:1px solid var(--line);
+  overflow:hidden; font-size:13.5px; line-height:1.45; color:var(--ink);
 }
-.comp-analyse .tag {
-  display:inline-block; margin:0 0 6px; font:650 10px/1 "Segoe UI",system-ui,sans-serif;
+.comp-analyse .lec-head {
+  display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center;
+  padding:10px 14px; background:#f3f7f8; border-bottom:1px solid var(--line);
+}
+.comp-analyse .lec-head .tag {
+  margin:0; font:650 10px/1 "Segoe UI",system-ui,sans-serif;
   text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
+}
+.comp-analyse .lec-head .lec-title { font:650 14px/1.25 "Segoe UI",system-ui,sans-serif; }
+.comp-analyse .lec-head .lec-pct {
+  margin-left:auto; font:650 12px/1 "Segoe UI",system-ui,sans-serif;
+  color:#0f6e6a; background:#e7f3f2; padding:4px 8px; border-radius:999px;
+}
+.comp-analyse .lec-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:0;
+  border-bottom:1px solid var(--line);
+}
+.comp-analyse .lec-cell { padding:10px 14px; border-right:1px solid var(--line); min-width:0; }
+.comp-analyse .lec-cell:last-child { border-right:0; }
+.comp-analyse .lec-k {
+  display:block; margin:0 0 6px; font:650 10px/1 "Segoe UI",system-ui,sans-serif;
+  text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
+}
+.comp-analyse .lec-v { font-size:13px; }
+.comp-analyse .lec-chips { display:flex; flex-wrap:wrap; gap:5px; }
+.comp-analyse .lec-chip {
+  display:inline-block; max-width:100%; padding:3px 8px; border-radius:8px;
+  background:#f3f7f8; border:1px solid #e2e8ee; font-size:12px; line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.comp-analyse .lec-chip .sub { display:block; font-size:10px; color:var(--muted); font-weight:500; }
+.comp-analyse .lec-foot { padding:10px 14px; background:#fafbfc; font-size:12.5px; color:#3d4a54; }
+.comp-analyse .lec-foot b { color:var(--ink); }
+.comp-analyse .lec-foot .no {
+  margin-top:6px; padding-top:6px; border-top:1px dashed #e2e8ee; color:#7a3b12;
+}
+.comp-analyse .goto-c {
+  display:inline-block; margin:0 0 10px 14px; border:0; background:transparent;
+  color:var(--accent, #0f6e6a); font:650 12px/1.2 "Segoe UI",system-ui,sans-serif;
+  cursor:pointer; padding:0; text-decoration:underline;
 }
 .mid-sparse-hint { margin:0 0 8px; font-size:12px; color:var(--muted); }
 .comp-brief-cols.cols3 { grid-template-columns:1fr 1fr 1fr; }
@@ -245,7 +282,7 @@ table.actor-metrics .toplist li { white-space:nowrap; }
     <div id="comps"></div>
   </section>
 </div>
-<script src="data.js?v=60008051"></script>
+<script src="data.js?v=60560205"></script>
 <script>
 const KEY = "ungurl";
 const DATA = window.HEAT_CP;
@@ -327,6 +364,39 @@ else {
     if (xHandle(label)) return xLink(label);
     if (looksLikeWeb(label)) return webLink(label);
     return esc(label);
+  }
+  function renderLectureCard(c, m){
+    const lec = c.lecture || null;
+    if (!lec && !(c.phrase_analyse)) return "";
+    if (!lec) {
+      return `<div class="comp-analyse"><div class="lec-head"><span class="tag">Lecture</span></div>
+        <div class="lec-foot">${esc(c.phrase_analyse||"")}</div></div>`;
+    }
+    const pct = lec.pct ?? c.signal_pct ?? c.metrics?.signal_pct;
+    const chipsU = (lec.emetteurs||[]).map(u => {
+      const lab = entityLink(u.label);
+      const sub = [u.hub?"dominant":"", u.role||""].filter(Boolean).join(" · ");
+      return `<span class="lec-chip">${lab}${sub?`<span class="sub">${esc(sub)}</span>`:""}</span>`;
+    }).join("") || `<span class="lec-chip">—</span>`;
+    const chipsM = (items) => (items||[]).map(t => `<span class="lec-chip">${esc(t)}</span>`).join("") || `<span class="lec-chip">—</span>`;
+    const mid2 = lec.mid2;
+    return `<div class="comp-analyse">
+      <div class="lec-head">
+        <span class="tag">Lecture</span>
+        <span class="lec-title">${esc(lec.titre||("C"+c.id))}</span>
+        ${pct!=null?`<span class="lec-pct">${pct}% du signal</span>`:""}
+      </div>
+      <div class="lec-grid">
+        <div class="lec-cell"><span class="lec-k">Quand</span><div class="lec-v">${esc(lec.quand||"—")}</div></div>
+        <div class="lec-cell"><span class="lec-k">Émetteurs (facteur A)</span><div class="lec-chips">${chipsU}</div></div>
+        <div class="lec-cell"><span class="lec-k">${esc((lec.mid1&&lec.mid1.label)||m.mid_label||"Objets")}</span><div class="lec-chips">${chipsM(lec.mid1&&lec.mid1.items)}</div></div>
+        ${mid2?`<div class="lec-cell"><span class="lec-k">${esc(mid2.label||"Bras 2")}</span><div class="lec-chips">${chipsM(mid2.items)}</div></div>`:""}
+      </div>
+      <div class="lec-foot">
+        <div><b>Ce que ça dit</b> — ${esc(lec.implique||"")}</div>
+        <div class="no"><b>Ce que ça ne dit pas</b> — ${esc(lec.nimplique||"")}</div>
+      </div>
+    </div>`;
   }
   const modes = m.modes || MODES[m.key] || m.label || m.key;
   document.getElementById("title").textContent = modes + " · " + m.key;
@@ -448,11 +518,10 @@ else {
     const pctChip = (pct!=null && !Number.isNaN(Number(pct)))
       ? `<span class="comp-signal">${Math.round(Number(pct)*10)/10}% du signal</span>` : "";
     const weak = c.weak_signal || (pct!=null && Number(pct) < 1);
-    const phrase = c.phrase_analyse || "";
     return `<div class="subpanel" data-c="${c.id}" ${i? "hidden":""}>
       <div class="comp-brief">
         ${weak?`<div class="comp-weak-banner">Rang faible (&lt;1&nbsp;% du signal Kruskal) — à lire avec prudence (bruit / résidu).</div>`:""}
-        ${phrase?`<div class="comp-analyse"><div class="tag">Lecture</div>${esc(phrase)}</div>`:""}
+        ${renderLectureCard(c, m)}
         <div class="comp-brief-kpis">
           <span class="chip" style="background:${col};color:#fff">C${c.id}</span>
           ${pctChip}
