@@ -213,7 +213,7 @@ Couplage : seulement avec `--with-coupled`.
 
 ## Historique
 
-- 2026-12-02 — CoupledALS : couplage **USER+TEMPS** (`Map(0→0, 2→2)`), MID libres — régimes joints n-grammes∥URLs sur mêmes émetteurs/calendrier (`mulot_backend.share_time`).
+- 2026-12-02 — CoupledALS : défaut aligné MuLOT README `Map(0→0)` (USER seul) ; `share_time` optionnel non activé.
 - 2026-12-02 — `phrase_analyse` dans payload + bloc « Lecture » sous chaque Ck ; listées aussi sous l’onglet Temps (tous rangs) du rapport multi-tenseurs (`build_rapport.phrase_analyse_composante`).
 - 2026-12-02 — Canvas émetteurs retenus vs sous-seuil : `canvases/heat-cp-emetteurs-retenus-exclus.canvas.tsx` (P1 jour, 1611 comptes).
 - 2026-12-02 — Phrases d’analyse Ck (P1 jour) : `2026-12-02_phrases_analyse_composantes_cp_p1_day.md` (40 modalités × R).

@@ -167,12 +167,12 @@ def _write_coupled_runner(
     max_iter: int,
     print_every: int,
     prefix: str,
-    share_time: bool = True,
+    share_time: bool = False,
 ) -> Path:
     scala = work / "HeatCoupledAlsRunner.scala"
     a0, a1, a2 = dims1
     b0, b1, b2 = dims2
-    # USER toujours ; TEMPS (mode 2) aussi si share_time — MID libres
+    # Défaut MuLOT README : Map(0 -> 0) USER seul ; share_time=True → + TEMPS
     coupled_map = "Map(0 -> 0, 2 -> 2)" if share_time else "Map(0 -> 0)"
     couple_note = "USER+TEMPS" if share_time else "USER"
     code = textwrap.dedent(
@@ -341,14 +341,14 @@ def run_mulot_coupled_als(
     rank: int,
     n_iter: int,
     work_dir: Path,
-    dims1: tuple[str, str, str] = ("user", "mid1", "tbin"),
-    dims2: tuple[str, str, str] = ("user", "mid2", "tbin"),
+    dims1: tuple[str, str, str] = ("user", "mid1", "tbin1"),
+    dims2: tuple[str, str, str] = ("user", "mid2", "tbin2"),
     prefix: str = "coupled",
     print_every: int = 25,
     lib_dir: Path | None = None,
-    share_time: bool = True,
+    share_time: bool = False,
 ) -> dict:
-    """CoupledALS MuLOT — USER (dim 0) + optionnellement TEMPS (dim 2) partagés ; MID libres."""
+    """CoupledALS MuLOT — défaut README : USER (dim 0) ; option share_time → + TEMPS (dim 2)."""
     (i1, j1, k1, v1, a1, b1, c1) = t1
     (i2, j2, k2, v2, a2, b2, c2) = t2
     common = sorted(set(a1) & set(a2))

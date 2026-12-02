@@ -486,7 +486,7 @@ tr:hover td { background:#f7fafb; }
   <p class="footer">Généré par <code>build_rapport.py</code> · explorateur interactif : <a href="index.html">index.html</a></p>
 </div>
 
-<script src="data.js?v=59974521"></script>
+<script src="data.js?v=60008051"></script>
 <script>
 const DATA = window.HEAT_CP;
 const DATA_HOUR = window.HEAT_CP_HOUR || null;
@@ -758,27 +758,26 @@ function buildHelpPanel(){
     </ol>
 
     <h4>2 · Décomposition couplée (CoupledALS)</h4>
-    <p>Deux cubes qui partagent <b>USER</b> et <b>TEMPS</b> (MID₁ / MID₂ restent libres — vocabulaires distincts) :</p>
+    <p>Deux cubes qui partagent le mode <b>USER</b> — comme l’exemple MuLOT
+       <code>CoupledDimension(..., Map(0→0))</code> (MID et temps de chaque bras restent libres) :</p>
     <div class="schema" aria-label="Schéma CoupledALS">
       <div class="cube mid">MID₁</div><div class="op">×</div>
       <div class="cube shared">USER</div><div class="op">×</div>
-      <div class="cube time">TEMPS</div>
+      <div class="cube time">T₁</div>
       <div class="plus">∥</div>
       <div class="cube mid">MID₂</div><div class="op">×</div>
       <div class="cube shared">USER</div><div class="op">×</div>
-      <div class="cube time">TEMPS</div>
+      <div class="cube time">T₂</div>
     </div>
     <ol class="help-steps">
-      <li>Intersection des utilisateurs <b>et</b> des bins temporels des deux tenseurs.</li>
-      <li>MuLOT <code>CoupledALS(..., CoupledDimension(t1,t2, Map(0→0, 2→2)))</code>
-          — couplage USER (dim&nbsp;0) + TEMPS (dim&nbsp;2) ; les n-grammes et URLs restent
-          deux facteurs B distincts sur le même régime (A,C).</li>
-      <li>Une seule série de λ ; chaque C<sub>r</sub> = mêmes émetteurs + même calendrier,
-          avec profil MID₁ <b>et</b> profil MID₂.</li>
-      <li>Wrap HEAT : <code>mulot_backend.py</code> (scala-cli + JAR) →
+      <li>Intersection des utilisateurs des deux tenseurs (pool commun).</li>
+      <li>MuLOT <code>CoupledALS(Array(t1,t2), rank, Array(CoupledDimension(t1,t2, Map(0→0))))</code>
+          — couplage dim&nbsp;0 (USER), algorithme De Lathauwer (README MuLOT).</li>
+      <li>Une seule série de λ ; facteur USER aligné ; MID₁/MID₂ et T₁/T₂ propres à chaque bras.</li>
+      <li>Wrap HEAT : <code>mulot_backend.py</code> →
           <code>coupled_*_t1/t2_*_explicit.csv</code> + <code>*_lambdas.csv</code>.</li>
       <li>Exemple A : <code>coupled_ubigram_uurlt</code> =
-          (émetteur × n-gramme × temps) ∥ (émetteur × URL × temps), couple USER+TEMPS.</li>
+          (émetteur × n-gramme × temps) ∥ (émetteur × URL × temps).</li>
     </ol>
 
     <h4>3 · Ce que ce n’est pas</h4>
@@ -834,7 +833,7 @@ function buildConfigsPanel(){
       html += `<p>Création = <b>snowflake</b> du <code>user_id</code> ; bios = caches / scrape fxtwitter.</p>`;
     }
     if (g.h && g.h.startsWith("Configs couplées")){
-      html += `<p>Jamais deux types MID incompatibles sur le même axe : deux cubes + facteur USER partagé (CoupledALS).</p>
+      html += `<p>Deux cubes + facteur USER partagé (CoupledALS MuLOT <code>Map(0→0)</code>) ; MID₁/MID₂ et T₁/T₂ libres.</p>
         <div class="schema" aria-label="Schéma couplage">
           <div class="cube mid">MID₁</div><div class="op">×</div>
           <div class="cube shared">USER</div><div class="op">×</div>

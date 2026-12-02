@@ -1845,7 +1845,7 @@ def sparse_cp_als(ii, jj, kk, vv, dims, rank, n_iter, seed=0):
     return A, B, C, lam
 
 
-def sparse_coupled_als(t1, t2, rank, n_iter, seed=0, share_time=True):
+def sparse_coupled_als(t1, t2, rank, n_iter, seed=0, share_time=False):
     (i1, j1, k1, v1, a1, b1, c1) = t1
     (i2, j2, k2, v2, a2, b2, c2) = t2
     common = sorted(set(a1) & set(a2))
