@@ -1204,6 +1204,12 @@ def load_pool(
     min_user_tweets: int,
     max_users: int,
 ) -> pd.DataFrame:
+    """Pool d’émetteurs pour les tenseurs.
+
+    - `min_user_tweets` : seuil d’activité dans la fenêtre (défaut 5).
+    - `max_users` ≤ 0 : **tous** les users éligibles (pas de top-N).
+    - `max_users` > 0 : plafond hybride volume (70 %) + comptes avec URL.
+    """
     t0_ts = pd.Timestamp(t0, tz="UTC")
     t1_ts = pd.Timestamp(t1, tz="UTC")
     counts: Counter[str] = Counter()
@@ -1224,22 +1230,33 @@ def load_pool(
                 sn_map.setdefault(u, str(sn).strip().lstrip("@"))
             if pd.notna(url) and str(url).strip():
                 url_users.add(u)
-    # pool hybride : volume + présence URL (évite pool 100 % RT)
     eligible = [u for u, n in counts.items() if n >= min_user_tweets]
     by_vol = sorted(eligible, key=lambda u: counts[u], reverse=True)
-    n_vol = int(max_users * 0.7)
-    picked = by_vol[:n_vol]
-    rest = [u for u in by_vol[n_vol:] if u in url_users]
-    for u in rest:
-        if len(picked) >= max_users:
-            break
-        picked.append(u)
-    if len(picked) < max_users:
-        for u in by_vol:
-            if u not in set(picked):
-                picked.append(u)
+    if max_users is None or int(max_users) <= 0:
+        # Ensemble complet des users ≥ min_user_tweets
+        picked = by_vol
+        log(
+            f"Pool — {len(picked):,} users (≥{min_user_tweets} pubs, sans plafond max_users)"
+        )
+    else:
+        # Cap hybride : volume + présence URL (évite pool 100 % RT)
+        n_vol = int(max_users * 0.7)
+        picked = by_vol[:n_vol]
+        rest = [u for u in by_vol[n_vol:] if u in url_users]
+        for u in rest:
             if len(picked) >= max_users:
                 break
+            picked.append(u)
+        if len(picked) < max_users:
+            for u in by_vol:
+                if u not in set(picked):
+                    picked.append(u)
+                if len(picked) >= max_users:
+                    break
+        log(
+            f"Pool — {len(picked):,}/{len(eligible):,} users "
+            f"(≥{min_user_tweets} pubs, plafond {max_users})"
+        )
     rows = [
         {"user_id": u, "screen_name": sn_map.get(u, u), "n_tweets": counts[u], "has_url": int(u in url_users)}
         for u in picked
@@ -4385,6 +4402,8 @@ def run(args: argparse.Namespace) -> None:
             "t0": t0,
             "t1": t1,
             "n_pool": len(pool),
+            "min_user_tweets": int(args.min_user_tweets),
+            "max_users": int(args.max_users),
             "rank": rank,
             "lemma": "simplemma + colonne language (fallback fr)",
             "algo": (
@@ -4413,6 +4432,7 @@ def run(args: argparse.Namespace) -> None:
         "t0": t0,
         "t1": t1,
         "max_users": args.max_users,
+        "min_user_tweets": args.min_user_tweets,
         "rank": rank,
         "iters": n_iter,
         "modalities": [m["key"] for m in modalities],
@@ -5701,8 +5721,18 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument("--rank", type=int, default=5)
     p.add_argument("--iters", type=int, default=35)
-    p.add_argument("--max-users", type=int, default=2000)
-    p.add_argument("--min-user-tweets", type=int, default=3)
+    p.add_argument(
+        "--max-users",
+        type=int,
+        default=0,
+        help="Plafond du pool (0 = tous les users ≥ min-user-tweets ; défaut 0)",
+    )
+    p.add_argument(
+        "--min-user-tweets",
+        type=int,
+        default=5,
+        help="Min publications dans la fenêtre pour entrer dans le pool (défaut 5)",
+    )
     p.add_argument("--min-count", type=float, default=1.0)
     p.add_argument("--max-urls", type=int, default=2000)
     p.add_argument("--max-domains", type=int, default=800)

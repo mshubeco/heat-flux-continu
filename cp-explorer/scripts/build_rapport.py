@@ -973,7 +973,8 @@ function fillMeta(){
   const m = DATA.meta || {};
   const tlab = m.time_bin_fr || m.time_bin || "temps";
   document.getElementById("metaPills").innerHTML = [
-    ["Corpus", m.corpus], ["Fenêtre", m.window], ["Pool", (m.n_pool||"—")+" comptes"],
+    ["Corpus", m.corpus], ["Fenêtre", m.window],
+    ["Pool", (m.n_pool||"—")+" comptes"+(m.min_user_tweets!=null?` (≥${m.min_user_tweets} pubs)`:"")],
     ["Temps", tlab], ["Rang", "R="+m.rank], ["Lemmes", m.lemma], ["Algo", m.algo],
   ].map(([k,v]) => `<span class="pill"><b>${esc(k)}</b> ${esc(v)}</span>`).join("");
   document.getElementById("heroBlurb").innerHTML =
@@ -2727,8 +2728,13 @@ table.actor-metrics .excl-tag {
 @media (max-width:1100px){ .comp-brief-cols.cols3 { grid-template-columns:1fr 1fr; } }
 @media (min-width:900px){
   .comp-graphs { grid-template-columns:1fr 1fr; }
-  .comp-graphs.has-mid2 > div:nth-child(3) { grid-column:1 / -1; }
+  .comp-graphs.has-mid2 { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+  .comp-graphs.has-mid2 > div:nth-child(3) { grid-column:auto; }
   .comp-graphs .plot-time { grid-column:1 / -1; }
+}
+@media (max-width:1100px) and (min-width:900px){
+  .comp-graphs.has-mid2 { grid-template-columns:1fr 1fr; }
+  .comp-graphs.has-mid2 > div:nth-child(3) { grid-column:1 / -1; }
 }
 details.comp-fold { border:1px solid var(--line); border-radius:12px; margin:12px 0; padding:0; background:#fff; }
 details.comp-fold > summary {

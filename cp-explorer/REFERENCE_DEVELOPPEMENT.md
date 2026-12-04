@@ -22,6 +22,7 @@ cd HEAT\03_analyses\pipelines\heat_pipelines\heat_cp_explorer
 
 # Décompositions SIMPLES (défaut MuLOT) — jour / heure / minute séparés
 # Prérequis MuLOT : JDK 21+ + scala-cli (jar téléchargé dans <out>/lib/)
+# Pool défaut : tous users ≥5 pubs (--min-user-tweets 5 --max-users 0)
 py -3.13 build_explorer.py --phase P1 --time-bin day
 py -3.13 build_explorer.py --phase P1 --time-bin hour
 py -3.13 build_explorer.py --phase P1 --time-bin minute
@@ -218,6 +219,7 @@ Couplage : seulement avec `--with-coupled`.
 
 ## Historique
 
+- 2026-12-04 — Pool : **tous** les users avec ≥ **5** publications dans la fenêtre (`--min-user-tweets 5`, `--max-users 0` = pas de top-N).
 - 2026-12-04 — Couplés : sections résultats toujours visibles — **A × MID₁ × MID₂** (grille 3), **2 signatures** (bras 1 ∥ bras 2), **2 réseaux** ; spatialisation AF+spring ; palettes bras distinctes ; n-grammes **≥trigramme (n=3..4)** ; CLI `--rebuild-networks` / `--filter-ngrams-min3`.
 - 2026-12-04 — Couplés : **2 graphes réseau** (un par bras MID₁ / MID₂, ex. co-n-grammes ∥ co-RT) ; n-grammes candidats **≥trigramme**.
 - 2026-12-02 — Lectures structurées (`lecture` : Quand / A / MID₁ / MID₂ + « dit / ne dit pas ») — pas de pavé unique ; limite CP explicite (pas tous×tous×mêmes dates).

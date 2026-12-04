@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HEAT · Rapport CP multi-tenseurs</title>
-<meta name="heat-build" content="20261204T150331Z">
-<!-- heat-build 20261204T150331Z lec-grid -->
+<meta name="heat-build" content="20261204T154942Z">
+<!-- heat-build 20261204T154942Z lec-grid -->
 <script src="plotly.min.js"></script>
 <style>
 :root {
@@ -556,7 +556,7 @@ tr:hover td { background:#f7fafb; }
   <p class="footer">Généré par <code>build_rapport.py</code> · explorateur interactif : <a href="index.html">index.html</a></p>
 </div>
 
-<script src="data.js?v=62525660-20261204T150331Z"></script>
+<script src="data.js?v=106495491-20261204T154942Z"></script>
 <script>
 const DATA = window.HEAT_CP;
 const DATA_HOUR = window.HEAT_CP_HOUR || null;
@@ -960,7 +960,8 @@ function fillMeta(){
   const m = DATA.meta || {};
   const tlab = m.time_bin_fr || m.time_bin || "temps";
   document.getElementById("metaPills").innerHTML = [
-    ["Corpus", m.corpus], ["Fenêtre", m.window], ["Pool", (m.n_pool||"—")+" comptes"],
+    ["Corpus", m.corpus], ["Fenêtre", m.window],
+    ["Pool", (m.n_pool||"—")+" comptes"+(m.min_user_tweets!=null?` (≥${m.min_user_tweets} pubs)`:"")],
     ["Temps", tlab], ["Rang", "R="+m.rank], ["Lemmes", m.lemma], ["Algo", m.algo],
   ].map(([k,v]) => `<span class="pill"><b>${esc(k)}</b> ${esc(v)}</span>`).join("");
   document.getElementById("heroBlurb").innerHTML =
@@ -2521,6 +2522,6 @@ const bootOk = [...document.querySelectorAll("[data-tab]")].some(el => el.datase
   || (HAS_HOUR && rankedHour.some(m => ("mod-hour-"+m.key) === boot));
 showTab(bootOk ? boot : "synthese");
 </script>
-<p class="cap" style="opacity:.7">build 20261204T150331Z</p>
+<p class="cap" style="opacity:.7">build 20261204T154942Z</p>
 </body>
 </html>

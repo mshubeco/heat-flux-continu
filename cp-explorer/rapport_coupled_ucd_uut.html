@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HEAT · Rapport coupled_ucd_uut</title>
-<meta name="heat-build" content="20261204T150331Z">
-<!-- heat-build 20261204T150331Z lec-grid -->
+<meta name="heat-build" content="20261204T154942Z">
+<!-- heat-build 20261204T154942Z lec-grid -->
 <script src="plotly.min.js"></script>
 <style>
 :root {
@@ -189,8 +189,13 @@ table.actor-metrics .excl-tag {
 @media (max-width:1100px){ .comp-brief-cols.cols3 { grid-template-columns:1fr 1fr; } }
 @media (min-width:900px){
   .comp-graphs { grid-template-columns:1fr 1fr; }
-  .comp-graphs.has-mid2 > div:nth-child(3) { grid-column:1 / -1; }
+  .comp-graphs.has-mid2 { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+  .comp-graphs.has-mid2 > div:nth-child(3) { grid-column:auto; }
   .comp-graphs .plot-time { grid-column:1 / -1; }
+}
+@media (max-width:1100px) and (min-width:900px){
+  .comp-graphs.has-mid2 { grid-template-columns:1fr 1fr; }
+  .comp-graphs.has-mid2 > div:nth-child(3) { grid-column:1 / -1; }
 }
 details.comp-fold { border:1px solid var(--line); border-radius:12px; margin:12px 0; padding:0; background:#fff; }
 details.comp-fold > summary {
@@ -288,7 +293,7 @@ table.actor-metrics .toplist li { white-space:nowrap; }
     <div id="comps"></div>
   </section>
 </div>
-<script src="data.js?v=62525660-20261204T150331Z"></script>
+<script src="data.js?v=106495491-20261204T154942Z"></script>
 <script>
 const KEY = "coupled_ucd_uut";
 const DATA = window.HEAT_CP;
@@ -970,6 +975,6 @@ else {
   });
 }
 </script>
-<p class="cap" style="opacity:.7">build 20261204T150331Z</p>
+<p class="cap" style="opacity:.7">build 20261204T154942Z</p>
 </body>
 </html>

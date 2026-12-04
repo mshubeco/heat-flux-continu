@@ -7,7 +7,8 @@
   "window": "P1 20/05\u201307/06/2026",
   "t0": "2026-05-20",
   "t1": "2026-06-08",
-  "max_users": 2000,
+  "max_users": 0,
+  "min_user_tweets": 5,
   "rank": 5,
   "iters": 35,
   "modalities": [
@@ -50,38 +51,37 @@
     "coupled_ucd_uut",
     "coupled_ucd_ucort",
     "coupled_ubio_ucort",
-    "coupled_umed_ucort",
-    "coupled_uut_ubigram"
+    "coupled_umed_ucort"
   ],
   "err_nnz": {
-    "uut": 0.9363,
-    "uurlt": 0.9649,
-    "uudom": 0.7656,
-    "uht": 0.8009,
-    "ubigram": 0.9541,
-    "uemb": 0.9071,
-    "utrigram": 0.9303,
-    "ubigram_orig": 0.9187,
-    "uemb_orig": 0.9016,
-    "utrigram_orig": 0.9028,
-    "uurlt_orig": 0.9551,
-    "uudom_orig": 0.7636,
-    "uht_orig": 0.7882,
-    "ucort": 0.9642,
-    "ucd": 0.9849,
-    "ucdrt": 0.9874,
-    "ucdng": 0.9896,
-    "ubio": 0.6291,
-    "ubio_ht": 0.7445,
-    "uname": 0.9127,
-    "umed_orig": 0.4852,
-    "umedurl_orig": 0.971,
-    "uhturl": 0.8723,
-    "ungurl": 0.9787,
-    "uhturt": 0.7809,
-    "hturlt": 0.8415,
-    "ngurlt": 0.9723,
-    "nghtt": 0.858,
+    "uut": 0.9557,
+    "uurlt": 0.9483,
+    "uudom": 0.7544,
+    "uht": 0.8219,
+    "ubigram": 0.9558,
+    "uemb": 0.9479,
+    "utrigram": 0.9293,
+    "ubigram_orig": 0.9761,
+    "uemb_orig": 0.9521,
+    "utrigram_orig": 0.9469,
+    "uurlt_orig": 0.9767,
+    "uudom_orig": 0.7936,
+    "uht_orig": 0.8458,
+    "ucort": 0.9625,
+    "ucd": 0.9934,
+    "ucdrt": 0.9956,
+    "ucdng": 0.9968,
+    "ubio": 0.867,
+    "ubio_ht": 0.8368,
+    "uname": 0.9674,
+    "umed_orig": 0.5991,
+    "umedurl_orig": 0.9859,
+    "uhturl": 0.9035,
+    "ungurl": 0.9542,
+    "uhturt": 0.7594,
+    "hturlt": 0.865,
+    "ngurlt": 0.9426,
+    "nghtt": 0.861,
     "coupled_ubigram_uurlt": null,
     "coupled_cort_ubigram_orig": null,
     "coupled_ucort_uurlt_orig": null,
@@ -93,332 +93,48 @@
     "coupled_ucd_uut": null,
     "coupled_ucd_ucort": null,
     "coupled_ubio_ucort": null,
-    "coupled_umed_ucort": null,
-    "coupled_uut_ubigram": null
+    "coupled_umed_ucort": null
   },
   "top_actor": {
-    "uut": "@JoeMondesi63736",
-    "uurlt": "@BFMTV",
-    "uudom": "@arnaudmercier",
-    "uht": "@Tieph38",
-    "ubigram": "@BEscoubes",
-    "utrigram": "@BEscoubes",
+    "uut": "@MisterWeather07",
+    "uurlt": "@MeteoExpress",
+    "uudom": "@BFMTV",
+    "uht": "@lachainemeteo",
+    "ubigram": "@Alain_83740",
+    "uemb": "@arnaudmercier",
+    "utrigram": "@Miry_ri",
     "ubigram_orig": "@arnaudmercier",
+    "uemb_orig": "@arnaudmercier",
     "utrigram_orig": "@arnaudmercier",
     "uurlt_orig": "@arnaudmercier",
     "uudom_orig": "@arnaudmercier",
-    "uht_orig": "@MeteoredFR",
-    "ucort": "@QuibusL2",
-    "ucd": "@BeatricePELB",
-    "ucdrt": "@BEscoubes",
-    "ucdng": "@noctali351719",
-    "ubio": "@AudeSmith5",
-    "ubio_ht": "@DiggerFr",
-    "uname": "@Charlescitoyen7",
-    "umed_orig": "@MystereMeteo",
-    "umedurl_orig": "@le_Parisien",
-    "coupled_ubigram_uurlt": "@BEscoubes",
-    "coupled_cort_ubigram_orig": "@archiptere",
-    "coupled_ucort_uurlt_orig": "@FranckLeGall13",
-    "coupled_umed_ubigram_orig": "@BFMTV",
-    "coupled_ucd_ubio": "@Charlescitoyen7",
-    "coupled_uurlt_ucort": "@de_chardin",
-    "coupled_uht_umed_orig": "@franceinfo",
-    "coupled_cort_utrigram_orig": "@actufr92",
+    "uht_orig": "@Tieph38",
+    "ucort": "@encorenico_",
+    "ucd": "@grok",
+    "ucdrt": "@BeatricePELB",
+    "ucdng": "@BEscoubes",
+    "ubio": "@lamu4tw",
+    "ubio_ht": "@de_chardin",
+    "uname": "@arnaudmercier",
+    "umed_orig": "@BFMTV",
+    "umedurl_orig": "@Meteo_Decrypte",
+    "uhturl": "@Tieph38",
+    "ungurl": "@Bryan127596513",
+    "uhturt": "@MisterWeather07",
+    "hturlt": "#canicule",
+    "ngurlt": "apr\u00e8s veski chaleur journ\u00e9e",
+    "nghtt": "arroser homme voiture canal",
+    "coupled_ubigram_uurlt": "@arnaudmercier",
+    "coupled_cort_ubigram_orig": "@BFMTV",
+    "coupled_ucort_uurlt_orig": "@BFMTV",
+    "coupled_umed_ubigram_orig": "@arnaudmercier",
+    "coupled_ucd_ubio": "@CHAOLIN58413381",
+    "coupled_uurlt_ucort": "@QuibusL2",
+    "coupled_uht_umed_orig": "@lachainemeteo",
+    "coupled_cort_utrigram_orig": "@GibertiePatrice",
     "coupled_ucd_uut": "@JoeMondesi63736",
-    "coupled_ucd_ucort": "@BeatricePELB",
-    "coupled_ubio_ucort": "@florencebaquet",
+    "coupled_ucd_ucort": "@JoeMondesi63736",
+    "coupled_ubio_ucort": "@CHAOLIN58413381",
     "coupled_umed_ucort": "@BFMTV"
-  },
-  "backend": "mulot",
-  "signal_pct": {
-    "uut": [
-      22.64,
-      21.67,
-      19.03,
-      18.44,
-      18.22
-    ],
-    "uurlt": [
-      25.25,
-      21.6,
-      19.56,
-      18.37,
-      15.22
-    ],
-    "uudom": [
-      26.69,
-      23.11,
-      22.27,
-      16.49,
-      11.44
-    ],
-    "uht": [
-      25.69,
-      20.11,
-      19.6,
-      19.18,
-      15.42
-    ],
-    "ubigram": [
-      21.66,
-      21.12,
-      20.42,
-      18.48,
-      18.31
-    ],
-    "uemb": [
-      21.71,
-      20.36,
-      19.97,
-      19.04,
-      18.91
-    ],
-    "utrigram": [
-      21.99,
-      21.16,
-      20.67,
-      18.67,
-      17.51
-    ],
-    "ubigram_orig": [
-      23.6,
-      21.01,
-      20.64,
-      17.71,
-      17.03
-    ],
-    "uemb_orig": [
-      24.19,
-      20.44,
-      19.9,
-      19.06,
-      16.4
-    ],
-    "utrigram_orig": [
-      21.4,
-      20.54,
-      20.17,
-      19.98,
-      17.92
-    ],
-    "uurlt_orig": [
-      20.95,
-      20.78,
-      20.57,
-      19.79,
-      17.91
-    ],
-    "uudom_orig": [
-      23.26,
-      22.36,
-      21.86,
-      16.35,
-      16.18
-    ],
-    "uht_orig": [
-      24.47,
-      23.05,
-      21.46,
-      16.02,
-      15.0
-    ],
-    "ucort": [
-      21.7,
-      21.65,
-      20.95,
-      18.24,
-      17.46
-    ],
-    "ucd": [
-      22.62,
-      20.95,
-      20.25,
-      18.85,
-      17.34
-    ],
-    "ucdrt": [
-      25.8,
-      20.34,
-      20.15,
-      17.44,
-      16.27
-    ],
-    "ucdng": [
-      22.59,
-      22.57,
-      19.64,
-      18.35,
-      16.86
-    ],
-    "ubio": [
-      21.86,
-      20.32,
-      20.15,
-      19.42,
-      18.24
-    ],
-    "ubio_ht": [
-      23.94,
-      19.69,
-      19.62,
-      18.63,
-      18.12
-    ],
-    "uname": [
-      23.3,
-      22.46,
-      20.83,
-      16.87,
-      16.54
-    ],
-    "umed_orig": [
-      24.68,
-      20.53,
-      20.13,
-      18.54,
-      16.12
-    ],
-    "umedurl_orig": [
-      26.73,
-      22.12,
-      17.88,
-      17.39,
-      15.88
-    ],
-    "uhturl": [
-      32.99,
-      25.98,
-      14.52,
-      13.34,
-      13.18
-    ],
-    "ungurl": [
-      33.98,
-      22.59,
-      19.89,
-      13.25,
-      10.29
-    ],
-    "uhturt": [
-      24.1,
-      23.52,
-      18.44,
-      18.39,
-      15.54
-    ],
-    "hturlt": [
-      26.36,
-      19.9,
-      18.68,
-      18.42,
-      16.63
-    ],
-    "ngurlt": [
-      21.94,
-      21.25,
-      20.82,
-      18.45,
-      17.54
-    ],
-    "nghtt": [
-      22.26,
-      21.2,
-      20.44,
-      18.14,
-      17.95
-    ],
-    "coupled_ubigram_uurlt": [
-      35.98,
-      30.88,
-      21.83,
-      7.34,
-      3.96
-    ],
-    "coupled_cort_ubigram_orig": [
-      22.85,
-      22.03,
-      19.3,
-      18.09,
-      17.73
-    ],
-    "coupled_ucort_uurlt_orig": [
-      21.14,
-      21.11,
-      20.14,
-      20.02,
-      17.59
-    ],
-    "coupled_umed_ubigram_orig": [
-      26.5,
-      22.38,
-      18.32,
-      16.47,
-      16.35
-    ],
-    "coupled_ucd_ubio": [
-      22.52,
-      20.7,
-      20.58,
-      18.56,
-      17.63
-    ],
-    "coupled_uurlt_ucort": [
-      33.97,
-      33.08,
-      12.83,
-      11.81,
-      8.31
-    ],
-    "coupled_uht_umed_orig": [
-      27.39,
-      22.02,
-      21.51,
-      14.73,
-      14.36
-    ],
-    "coupled_cort_utrigram_orig": [
-      24.78,
-      21.29,
-      19.73,
-      17.73,
-      16.47
-    ],
-    "coupled_ucd_uut": [
-      21.8,
-      20.44,
-      20.14,
-      19.63,
-      17.98
-    ],
-    "coupled_ucd_ucort": [
-      26.98,
-      19.7,
-      18.99,
-      18.14,
-      16.19
-    ],
-    "coupled_ubio_ucort": [
-      24.38,
-      20.94,
-      19.94,
-      17.56,
-      17.19
-    ],
-    "coupled_umed_ucort": [
-      23.95,
-      23.87,
-      22.67,
-      15.44,
-      14.06
-    ],
-    "coupled_uut_ubigram": [
-      26.22,
-      26.18,
-      16.51,
-      16.46,
-      14.64
-    ]
-  },
-  "embed_k": "uemb_orig"
+  }
 }
