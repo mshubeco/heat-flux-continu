@@ -88,7 +88,7 @@ MODALITY_META = {
     },
     "ubigram": {
         "label": "N-grammes · émetteur × n-gramme × minute",
-        "blurb": "MID = n-grammes candidats lemmatisés (n=2..4, PMI + longest-match). Clé « ubigram » conservée.",
+        "blurb": "MID = n-grammes candidats lemmatisés (n=3..4, PMI + longest-match). Clé « ubigram » conservée.",
         "mid_label": "N-grammes",
         "coupled": False,
     },
@@ -106,7 +106,7 @@ MODALITY_META = {
     },
     "ubigram_orig": {
         "label": "N-grammes hors RT · émetteur × n-gramme × temps",
-        "blurb": "N-grammes candidats (n=2..4, PMI + longest-match) sur publications propres seulement (hors RT).",
+        "blurb": "N-grammes candidats (n=3..4, PMI + longest-match) sur publications propres seulement (hors RT).",
         "mid_label": "N-grammes (hors RT)",
         "coupled": False,
     },
@@ -194,7 +194,7 @@ MODALITY_META = {
     },
     "ubio": {
         "label": "Bio · user × n-gramme bio × temps",
-        "blurb": "N-grammes candidats de bio (n=2..4, PMI + longest-match), pondérés par l’activité.",
+        "blurb": "N-grammes candidats de bio (n=3..4, PMI + longest-match), pondérés par l’activité.",
         "mid_label": "N-grammes bio",
         "coupled": False,
     },
@@ -455,7 +455,7 @@ def modality_meta_for(time_bin: str) -> dict:
         ),
         "ubigram": (
             f"N-grammes · émetteur × n-gramme × {t}",
-            f"MID = n-grammes candidats (n=2..4, PMI≥0.8, longest-match). Bin {t}.",
+            f"MID = n-grammes candidats (n=3..4, PMI≥0.8, longest-match). Bin {t}.",
             "N-grammes",
         ),
         "uemb": (
@@ -470,7 +470,7 @@ def modality_meta_for(time_bin: str) -> dict:
         ),
         "ubigram_orig": (
             f"N-grammes hors RT · émetteur × n-gramme × {t}",
-            f"N-grammes candidats (n=2..4, PMI + longest-match) sur tweets propres. Bin {t}.",
+            f"N-grammes candidats (n=3..4, PMI + longest-match) sur tweets propres. Bin {t}.",
             "N-grammes (hors RT)",
         ),
         "uemb_orig": (
@@ -540,7 +540,7 @@ def modality_meta_for(time_bin: str) -> dict:
         ),
         "ubio": (
             f"Bio · user × n-gramme bio × {t}",
-            f"N-grammes bio candidats (n=2..4, PMI≥0.8, longest-match) × activité (bin {t}).",
+            f"N-grammes bio candidats (n=3..4, PMI≥0.8, longest-match) × activité (bin {t}).",
             "N-grammes bio",
         ),
         "ubio_ht": (
@@ -924,20 +924,23 @@ def select_candidate_ngrams(
     toks: list[str],
     stats: dict,
     *,
+    n_min: int = 3,
     n_max: int = 4,
     min_pmi: float = 0.8,
     min_df: int = 2,
 ) -> list[str]:
     """
-    N-grammes candidats (n=2..n_max) : PMI / df, puis longest-match non chevauchant.
-    Fallback : tous les bigrammes si aucun candidat ne passe.
+    N-grammes candidats (n=n_min..n_max, défaut ≥ trigramme) : PMI / df, puis longest-match.
+    Fallback : fenêtres glissantes de taille n_min si aucun candidat ne passe.
     """
-    if len(toks) < 2:
+    n_min = max(2, int(n_min))
+    if len(toks) < n_min:
         return []
     n_max = min(n_max, int(stats.get("n_max") or n_max))
+    n_max = max(n_max, n_min)
     df_map: Counter = stats["df"]
     cands: list[tuple[int, float, int, int, str]] = []
-    for n in range(2, n_max + 1):
+    for n in range(n_min, n_max + 1):
         for i in range(len(toks) - n + 1):
             gram = "_".join(toks[i : i + n])
             if df_map.get(gram, 0) < min_df:
@@ -947,7 +950,7 @@ def select_candidate_ngrams(
                 continue
             cands.append((n, score, i, i + n, gram))
     if not cands:
-        return make_ngrams(toks, 2)
+        return make_ngrams(toks, n_min)
     # plus long d’abord, puis PMI décroissant
     cands.sort(key=lambda x: (-x[0], -x[1], x[2]))
     covered = [False] * len(toks)
@@ -961,7 +964,7 @@ def select_candidate_ngrams(
         if gram not in seen:
             seen.add(gram)
             selected.append(gram)
-    return selected or make_ngrams(toks, 2)
+    return selected or make_ngrams(toks, n_min)
 
 
 def snowflake_created_at(uid: str, *, min_year: int = 2018) -> datetime | None:
@@ -1160,7 +1163,7 @@ def bio_motifs_for_pool(
     lang: str = "fr",
 ) -> tuple[dict[str, list[str]], dict[str, list[str]], dict]:
     """
-    Motifs bio = n-grammes candidats (n=2..n_max), PMI + longest-match.
+    Motifs bio = n-grammes candidats (n=3..n_max), PMI + longest-match.
     Retourne (motifs_par_uid, tags_par_uid, stats).
     """
     bio_toks: dict[str, list[str]] = {}
@@ -1176,7 +1179,7 @@ def bio_motifs_for_pool(
     n_by_len: Counter[int] = Counter()
     for uid, toks in bio_toks.items():
         sel = select_candidate_ngrams(
-            toks, stats, n_max=n_max, min_pmi=min_pmi, min_df=min_df
+            toks, stats, n_min=3, n_max=n_max, min_pmi=min_pmi, min_df=min_df
         )
         if sel:
             motifs[uid] = sel
@@ -1576,12 +1579,14 @@ def build_all_tensors(
             f"  docs n-grammes={n_ngram_docs:,} (hors RT={n_ngram_orig:,}) · "
             f"langues={dict(lang_counts.most_common(8))}"
         )
-        log("  sélection n-grammes candidats (n=2..4, PMI≥0.8, df≥2, longest-match)…")
+        log("  sélection n-grammes candidats (n=3..4, PMI≥0.8, df≥2, longest-match)…")
         tweet_stats = build_collocation_stats([toks for _, _, toks, _, _, _ in ngram_docs], n_max=4)
         n_by_len: Counter[int] = Counter()
         n_by_len_orig: Counter[int] = Counter()
         for u, tbin, toks, is_orig, tags, urls in ngram_docs:
-            sel = select_candidate_ngrams(toks, tweet_stats, n_max=4, min_pmi=0.8, min_df=2)
+            sel = select_candidate_ngrams(
+                toks, tweet_stats, n_min=3, n_max=4, min_pmi=0.8, min_df=2
+            )
             cbin = creation_bins.get(u, "unknown")
             for g in sel:
                 ubigram[(u, g, tbin)] += 1.0
@@ -2326,9 +2331,31 @@ def _resolve_peer(target: str, uid_set: set[str], handle_idx: dict[str, str], sn
     return handle_idx.get(t.lower())
 
 
+# Bras (k1, k2) des tenseurs couplés — pour réseaux séparés MID₁ / MID₂
+COUPLED_ARM_KEYS: dict[str, tuple[str, str]] = {
+    "coupled_ubigram_uurlt": ("ubigram_orig", "uurlt"),
+    "coupled_cort_ubigram_orig": ("ubigram_orig", "ucort"),
+    "coupled_ucort_uurlt_orig": ("ucort", "uurlt_orig"),
+    "coupled_umed_ubigram_orig": ("umed_orig", "ubigram_orig"),
+    "coupled_ucd_ubio": ("ucd", "ubio"),
+    "coupled_uurlt_ucort": ("uurlt", "ucort"),
+    "coupled_uht_umed_orig": ("uht", "umed_orig"),
+    "coupled_cort_utrigram_orig": ("utrigram_orig", "ucort"),
+    "coupled_ucd_uut": ("ucd", "uut"),
+    "coupled_ucd_ucort": ("ucd", "ucort"),
+    "coupled_ubio_ucort": ("ubio", "ucort"),
+    "coupled_umed_ucort": ("umed_orig", "ucort"),
+    "coupled_uut_uurlt": ("uurlt", "uut"),
+    "coupled_uut_ubigram": ("ubigram_orig", "uut"),
+}
+
+
 def network_mode_for(key: str) -> dict:
     """Une seule modalité d’interaction, alignée sur le tenseur étudié."""
     k = key or ""
+    # Si clé couplée : mode du bras 1 (réseau unique historique) — préférer arm_key explicite
+    if k in COUPLED_ARM_KEYS:
+        k = COUPLED_ARM_KEYS[k][0]
     if k == "uut" or k.endswith("_uut") or k == "coupled_ucd_uut":
         # co-cibles RT parmi les MID révélés (souvent plus dense que RT A→B internes)
         return {
@@ -2572,7 +2599,7 @@ def _pca_2d(X: np.ndarray) -> np.ndarray:
     return coords
 
 
-def _noverlap_2d(coords: np.ndarray, degrees: list[int] | np.ndarray, *, iters: int = 120) -> np.ndarray:
+def _noverlap_2d(coords: np.ndarray, degrees: list[int] | np.ndarray, *, iters: int = 160) -> np.ndarray:
     """Écarte les nœuds qui se chevauchent (rayon ∝ √degré), conserve la structure AF."""
     n = int(coords.shape[0])
     if n < 2:
@@ -2583,10 +2610,11 @@ def _noverlap_2d(coords: np.ndarray, degrees: list[int] | np.ndarray, *, iters: 
         P[:, j] = (P[:, j] - P[:, j].mean()) / span
     deg = np.asarray(degrees, dtype=float)
     max_d = float(deg.max()) if len(deg) else 1.0
-    # rayons en espace normalisé (plus grands = plus d’écart)
-    radii = 0.055 + 0.14 * np.sqrt(np.maximum(deg, 0.0) / max(max_d, 1.0))
-    for _ in range(iters):
+    # rayons plus généreux → lecture aérée
+    radii = 0.07 + 0.16 * np.sqrt(np.maximum(deg, 0.0) / max(max_d, 1.0))
+    for it in range(iters):
         moved = False
+        cool = 0.92 * (1.0 - it / max(iters, 1))
         for i in range(n):
             for j in range(i + 1, n):
                 dx = P[i, 0] - P[j, 0]
@@ -2596,21 +2624,73 @@ def _noverlap_2d(coords: np.ndarray, degrees: list[int] | np.ndarray, *, iters: 
                 if dist >= min_d:
                     continue
                 if dist < 1e-9:
-                    # séparation aléatoire déterministe
                     ang = (i * 17 + j * 31) % 360 * math.pi / 180.0
                     dx, dy = math.cos(ang), math.sin(ang)
                     dist = 1e-9
-                push = 0.55 * (min_d - dist)
+                push = 0.58 * (min_d - dist) * (0.55 + 0.45 * cool)
                 ux, uy = dx / dist, dy / dist
                 P[i, 0] += ux * push
                 P[i, 1] += uy * push
                 P[j, 0] -= ux * push
                 P[j, 1] -= uy * push
                 moved = True
-        if not moved:
+        # légère gravité vers le centre (évite l’étalement aux bords)
+        P *= 0.985 + 0.015 * cool
+        if not moved and it > 40:
             break
-    # re-centrage
     P -= P.mean(axis=0, keepdims=True)
+    return P
+
+
+def _spring_refine(
+    coords: np.ndarray,
+    edges: list[dict],
+    uids: list[str],
+    *,
+    iters: int = 80,
+) -> np.ndarray:
+    """Raffine l’AF 2D avec un spring-embedder léger (attraction liens / répulsion globale)."""
+    n = int(coords.shape[0])
+    if n < 2:
+        return coords
+    P = np.asarray(coords, dtype=float).copy()
+    idx = {u: i for i, u in enumerate(uids)}
+    k = 1.0 / math.sqrt(max(n, 1))
+    for it in range(iters):
+        disp = np.zeros_like(P)
+        for i in range(n):
+            for j in range(i + 1, n):
+                dx = P[i, 0] - P[j, 0]
+                dy = P[i, 1] - P[j, 1]
+                dist = math.hypot(dx, dy) or 1e-6
+                f = (k * k) / dist
+                ux, uy = dx / dist, dy / dist
+                disp[i, 0] += ux * f
+                disp[i, 1] += uy * f
+                disp[j, 0] -= ux * f
+                disp[j, 1] -= uy * f
+        for e in edges:
+            si, ti = idx.get(e["source"]), idx.get(e["target"])
+            if si is None or ti is None:
+                continue
+            dx = P[ti, 0] - P[si, 0]
+            dy = P[ti, 1] - P[si, 1]
+            dist = math.hypot(dx, dy) or 1e-6
+            ew = float(e.get("n_shared") or e.get("weight") or 1)
+            f = (dist * dist) / k * 0.06 * min(2.8, math.sqrt(ew))
+            ux, uy = dx / dist, dy / dist
+            disp[si, 0] += ux * f
+            disp[si, 1] += uy * f
+            disp[ti, 0] -= ux * f
+            disp[ti, 1] -= uy * f
+        cool = 0.12 * (1.0 - it / max(iters, 1))
+        norms = np.linalg.norm(disp, axis=1, keepdims=True)
+        norms = np.maximum(norms, 1e-9)
+        step = np.minimum(norms, cool) * (disp / norms)
+        P += step
+    span = np.ptp(P, axis=0)
+    span = np.where(span < 1e-9, 1.0, span)
+    P = (P - P.mean(axis=0, keepdims=True)) / span
     return P
 
 
@@ -2620,16 +2700,17 @@ def build_component_network(
     sn: dict[str, str],
     *,
     key: str = "",
+    arm_key: str | None = None,
     mid_items: list[dict] | None = None,
     user_mids: dict[str, Counter] | None = None,
     max_edges: int = 180,
 ) -> dict:
     """
-    Graphe mono-modalité entre acteurs Ck, spatialisé en AF 2D.
+    Graphe mono-modalité entre acteurs Ck, spatialisé en AF 2D + spring léger.
     - uut : RT dirigés entre acteurs de la composante
     - sinon : co-occurrence des MID révélés par la décomposition (intersection)
     """
-    mode = network_mode_for(key)
+    mode = network_mode_for(arm_key or key)
     uids = [str(u["id"]) for u in users]
     uid_set = set(uids)
     handle_idx = _handle_index(uids, sn)
@@ -2714,8 +2795,14 @@ def build_component_network(
     edges = edges[:max_edges]
     linked = {e["source"] for e in edges} | {e["target"] for e in edges}
 
-    # Matrice acteurs × MID Ck pour AF 2D
+    # Matrice acteurs × MID pour AF 2D
     feat_ids = mid_revealed[:40] if mid_revealed else []
+    if not feat_ids and mode["kind"] != "rt":
+        # pas de MID Ck fournis → top objets les plus partagés parmi les acteurs
+        mass: Counter = Counter()
+        for uid in uids:
+            mass.update(um.get(uid) or {})
+        feat_ids = [m for m, _ in mass.most_common(40)]
     if not feat_ids and mode["kind"] == "rt":
         # traits = voisins RT entrants/sortants dans Ck
         feat_ids = list(uids)
@@ -2740,14 +2827,21 @@ def build_component_network(
     degrees = [
         sum(1 for e in edges if e["source"] == uid or e["target"] == uid) for uid in uids
     ]
-    # isolés : anneau extérieur pour ne pas saturer le cœur AF
+    # spring sur le sous-graphe lié, puis anneau pour les isolés
+    linked_idx = [i for i, uid in enumerate(uids) if uid in linked]
+    if len(linked_idx) >= 2 and edges:
+        sub = coords[linked_idx]
+        sub_uids = [uids[i] for i in linked_idx]
+        sub = _spring_refine(sub, edges, sub_uids, iters=90)
+        for j, i in enumerate(linked_idx):
+            coords[i] = sub[j]
     if any(d == 0 for d in degrees):
         isol_idx = [i for i, d in enumerate(degrees) if d == 0]
         for k, i in enumerate(isol_idx):
             ang = 2 * math.pi * k / max(len(isol_idx), 1) - math.pi / 2
-            coords[i, 0] = 1.35 * math.cos(ang)
-            coords[i, 1] = 1.35 * math.sin(ang)
-    coords = _noverlap_2d(coords, degrees, iters=140)
+            coords[i, 0] = 1.55 * math.cos(ang)
+            coords[i, 1] = 1.55 * math.sin(ang)
+    coords = _noverlap_2d(coords, degrees, iters=160)
 
     nodes = []
     for i, u in enumerate(users):
@@ -2778,8 +2872,9 @@ def build_component_network(
         "edge_fr": mode["edge_fr"],
         "directed": bool(mode["directed"]),
         "n_mids": len(mid_set),
-        "layout": "pca2d_noverlap",
+        "layout": "pca2d_spring_noverlap",
         "size_by": "degree",
+        "arm_key": arm_key or key,
     }
 
 
@@ -3095,6 +3190,7 @@ def build_modality_payload(
     profiles: dict[str, dict] | None = None,
     bios: dict[str, str] | None = None,
     user_mids: dict[str, Counter] | None = None,
+    user_mids2: dict[str, Counter] | None = None,
     top_users: int = 40,
     lambdas=None,
     arm_cos=None,
@@ -3307,6 +3403,7 @@ def build_modality_payload(
         labels.append(lab)
         peak = max(tseries, key=lambda d: d["w"])["day"] if tseries else None
         net_mid = mid
+        network2 = None
         if key in {"ucdrt", "ucdng", "uhturl", "ungurl", "uhturt"}:
             # Réseau sur les objets du mode 3 (pas le mode 2 « hashtag/création »)
             net_mid = top_entities(day_ids, C, r, 15)
@@ -3318,18 +3415,31 @@ def build_modality_payload(
                     m["label"] = str(mid_id)
                 else:
                     m["label"] = str(mid_id).replace("_", " ")
-        elif mid2:
-            # Couplé : réseau = objets des deux bras (MID₁ ∪ MID₂)
-            net_mid = list(mid or []) + list(mid2 or [])
-        network = (
-            build_component_network(
-                users, profs, sn, key=key, mid_items=net_mid, user_mids=user_mids,
+        arms = COUPLED_ARM_KEYS.get(key)
+        prof_net = profs if has_users else {}
+        if mid2 and arms:
+            # Couplé : un graphe par variable MID (bras 1 ∥ bras 2).
+            # Co-occurrence sur l’activité bras parmi les acteurs Ck (pas seulement top-15 B),
+            # sinon graphes trop vides quand A est partagé (hubs co-RT sans les n-grammes Ck).
+            k1, k2 = arms
+
+            def _arm_net(arm_key: str, mid_items, um):
+                net = build_component_network(
+                    users, prof_net, sn,
+                    key=key, arm_key=arm_key, mid_items=None, user_mids=um,
+                )
+                # Annote les MID Ck pour le tooltip si présents
+                net["ck_mids"] = [str(x.get("id")) for x in (mid_items or []) if x.get("id") is not None]
+                return net
+
+            network = _arm_net(k1, mid, user_mids)
+            network2 = _arm_net(
+                k2, mid2, user_mids2 if user_mids2 is not None else user_mids
             )
-            if has_users
-            else build_component_network(
-                users, {}, sn, key=key, mid_items=net_mid, user_mids=user_mids,
+        else:
+            network = build_component_network(
+                users, prof_net, sn, key=key, mid_items=net_mid, user_mids=user_mids,
             )
-        )
         lag_v = time_lag_value(tseries, tseries2, time_bin) if has_time else None
         lag_unit = {"day": "j", "hour": "h", "minute": "min"}.get(time_bin, "t")
         weak = float(signal_pcts[r] or 0) < 1.0
@@ -3365,6 +3475,7 @@ def build_modality_payload(
                 "users_excluded": users_excluded,
                 "behavior_tops": behavior_tops,
                 "network": network,
+                "network2": network2,
                 "mid": mid,
                 "time": tseries,
                 "mid2": mid2,
@@ -4166,9 +4277,14 @@ def run(args: argparse.Namespace) -> None:
             else:
                 coup = sparse_coupled_als(encoded[k1], encoded[k2], rank, n_iter, seed=seed)
                 coup["lambdas"] = None
-            df1 = tensors.get(k1)
-            mid_col = [c for c in (df1.columns if df1 is not None else []) if c not in {"user_id", "tbin", "val"}]
-            umids = user_mid_index(df1, "user_id", mid_col[0]) if df1 is not None and mid_col else None
+            def _umids_df(df):
+                if df is None or df.empty:
+                    return None
+                mid_col = [c for c in df.columns if c not in {"user_id", "tbin", "val"}]
+                return user_mid_index(df, "user_id", mid_col[0]) if mid_col else None
+
+            umids = _umids_df(tensors.get(k1))
+            umids2 = _umids_df(tensors.get(k2))
             modalities.append(
                 build_modality_payload(
                     key=coup_key,
@@ -4188,6 +4304,7 @@ def run(args: argparse.Namespace) -> None:
                     profiles=profiles,
                     bios=bios,
                     user_mids=umids,
+                    user_mids2=umids2,
                     lambdas=coup.get("lambdas"),
                     arm_cos=coup.get("arm_cos"),
                 )
@@ -4216,9 +4333,15 @@ def run(args: argparse.Namespace) -> None:
                 else:
                     coup = sparse_coupled_als(encoded[mid_key], encoded["uut"], rank, n_iter, seed=7)
                     coup["lambdas"] = None
-                df1 = tensors.get(mid_key)
-                mid_col = [c for c in (df1.columns if df1 is not None else []) if c not in {"user_id", "tbin", "val"}]
-                umids = user_mid_index(df1, "user_id", mid_col[0]) if df1 is not None and mid_col else None
+
+                def _umids_df(df):
+                    if df is None or df.empty:
+                        return None
+                    mid_col = [c for c in df.columns if c not in {"user_id", "tbin", "val"}]
+                    return user_mid_index(df, "user_id", mid_col[0]) if mid_col else None
+
+                umids = _umids_df(tensors.get(mid_key))
+                umids2 = _umids_df(tensors.get("uut"))
                 modalities.append(
                     build_modality_payload(
                         key=coup_key,
@@ -4238,6 +4361,7 @@ def run(args: argparse.Namespace) -> None:
                         profiles=profiles,
                         bios=bios,
                         user_mids=umids,
+                        user_mids2=umids2,
                         lambdas=coup.get("lambdas"),
                         arm_cos=coup.get("arm_cos"),
                     )
@@ -4360,24 +4484,7 @@ def enrich_existing_run(
     data = json.loads(payload_path.read_text(encoding="utf-8"))
     tensor_mid_cache: dict[str, dict[str, Counter]] = {}
 
-    def _umids_for(key: str) -> dict[str, Counter] | None:
-        # tenseur primaire pour les couplés
-        src = {
-            "coupled_cort_ubigram_orig": "ubigram_orig",
-            "coupled_cort_utrigram_orig": "utrigram_orig",
-            "coupled_ucd_uut": "ucd",
-            "coupled_ucd_ucort": "ucd",
-            "coupled_ucd_ubio": "ucd",
-            "coupled_ubio_ucort": "ubio",
-            "coupled_umed_ucort": "umed_orig",
-            "coupled_umed_ubigram_orig": "umed_orig",
-            "coupled_uut_uurlt": "uurlt",
-            "coupled_uut_ubigram": "ubigram_orig",
-            "coupled_ubigram_uurlt": "ubigram_orig",
-            "coupled_ucort_uurlt_orig": "ucort",
-            "coupled_uurlt_ucort": "uurlt",
-            "coupled_uht_umed_orig": "uht",
-        }.get(key, key)
+    def _umids_src(src: str) -> dict[str, Counter] | None:
         if src in tensor_mid_cache:
             return tensor_mid_cache[src]
         path = out_dir / f"tensor_{src}.csv"
@@ -4399,9 +4506,43 @@ def enrich_existing_run(
         tensor_mid_cache[src] = um
         return um
 
+    def _umids_for(key: str) -> dict[str, Counter] | None:
+        arms = COUPLED_ARM_KEYS.get(key)
+        src = arms[0] if arms else key
+        return _umids_src(src)
+
+    def _attach_networks(comp: dict, rows: list[dict], key: str, umids, umids2) -> None:
+        arms = COUPLED_ARM_KEYS.get(key)
+        if arms and comp.get("mid2"):
+            k1, k2 = arms
+            # Co-occurrence sur toute l’activité du bras (parmi acteurs Ck)
+            n1 = build_component_network(
+                rows, profiles, sn, key=key, arm_key=k1,
+                mid_items=None, user_mids=umids,
+            )
+            n1["ck_mids"] = [str(x.get("id")) for x in (comp.get("mid") or []) if x.get("id") is not None]
+            n2 = build_component_network(
+                rows, profiles, sn, key=key, arm_key=k2,
+                mid_items=None,
+                user_mids=umids2 if umids2 is not None else umids,
+            )
+            n2["ck_mids"] = [str(x.get("id")) for x in (comp.get("mid2") or []) if x.get("id") is not None]
+            comp["network"] = n1
+            comp["network2"] = n2
+        else:
+            net_mid = list(comp.get("mid") or [])
+            if key in {"ucdrt", "ucdng"}:
+                net_mid = []
+            comp["network"] = build_component_network(
+                rows, profiles, sn, key=key, mid_items=net_mid, user_mids=umids,
+            )
+            comp["network2"] = None
+
     for m in data.get("modalities") or []:
         key = m["key"]
+        arms = COUPLED_ARM_KEYS.get(key)
         umids = _umids_for(key)
+        umids2 = _umids_src(arms[1]) if arms else None
         fac = out_dir / key / "user_explicit.csv"
         if fac.is_file():
             df = pd.read_csv(fac, dtype={"entity": str})
@@ -4428,20 +4569,7 @@ def enrich_existing_run(
                 comp = by_mulot.get(int(r))
                 if comp is not None:
                     comp["users"] = rows
-                    net_mid = comp.get("mid") or []
-                    if comp.get("mid2"):
-                        net_mid = list(net_mid) + list(comp.get("mid2") or [])
-                    # ucdrt/ucdng : ne pas filtrer sur les jours de création (MID mode 2)
-                    if key in {"ucdrt", "ucdng"}:
-                        net_mid = []
-                    comp["network"] = build_component_network(
-                        rows,
-                        profiles,
-                        sn,
-                        key=key,
-                        mid_items=net_mid,
-                        user_mids=umids,
-                    )
+                    _attach_networks(comp, rows, key, umids, umids2)
         else:
             # couplés / sans facteurs disque : enrichir users existants
             for c in m.get("components") or []:
@@ -4453,17 +4581,7 @@ def enrich_existing_run(
                         )
                     )
                 c["users"] = enriched
-                net_mid = c.get("mid") or []
-                if key in {"ucdrt", "ucdng"}:
-                    net_mid = []
-                c["network"] = build_component_network(
-                    enriched,
-                    profiles,
-                    sn,
-                    key=key,
-                    mid_items=net_mid,
-                    user_mids=umids,
-                )
+                _attach_networks(c, enriched, key, umids, umids2)
         # agrégat acteurs
         agg = m.get("aggregate") or {}
         actors = []
@@ -4647,9 +4765,14 @@ def add_hierarchy_coupled(
             else:
                 coup = sparse_coupled_als(encoded[k1], encoded[k2], rank, n_iter, seed=seed)
                 coup["lambdas"] = None
-            df1 = tensors_df.get(k1)
-            mid_col = [c for c in (df1.columns if df1 is not None else []) if c not in {"user_id", "tbin", "val"}]
-            umids = user_mid_index(df1, "user_id", mid_col[0]) if df1 is not None and mid_col else None
+            def _umids_df(df):
+                if df is None or df.empty:
+                    return None
+                mid_col = [c for c in df.columns if c not in {"user_id", "tbin", "val"}]
+                return user_mid_index(df, "user_id", mid_col[0]) if mid_col else None
+
+            umids = _umids_df(tensors_df.get(k1))
+            umids2 = _umids_df(tensors_df.get(k2))
             mod = build_modality_payload(
                 key=coup_key,
                 user_ids=list(coup["users"]),
@@ -4668,6 +4791,7 @@ def add_hierarchy_coupled(
                 profiles=profiles,
                 bios=bios,
                 user_mids=umids,
+                user_mids2=umids2,
                 lambdas=coup.get("lambdas"),
                 arm_cos=coup.get("arm_cos"),
             )
@@ -5235,15 +5359,14 @@ def remulot_existing_run(
                 else:
                     coup = sparse_coupled_als(encoded[k1], encoded[k2], rank, n_iter, seed=seed)
                     coup["lambdas"] = None
-                df1 = tensors_df.get(k1)
-                mid_col = [
-                    c for c in (df1.columns if df1 is not None else [])
-                    if c not in {"user_id", "tbin", "val"}
-                ]
-                umids = (
-                    user_mid_index(df1, "user_id", mid_col[0])
-                    if df1 is not None and mid_col else None
-                )
+                def _umids_df(df):
+                    if df is None or df.empty:
+                        return None
+                    mid_col = [c for c in df.columns if c not in {"user_id", "tbin", "val"}]
+                    return user_mid_index(df, "user_id", mid_col[0]) if mid_col else None
+
+                umids = _umids_df(tensors_df.get(k1))
+                umids2 = _umids_df(tensors_df.get(k2))
                 by_key[key] = build_modality_payload(
                     key=key,
                     user_ids=list(coup["users"]),
@@ -5262,6 +5385,7 @@ def remulot_existing_run(
                     profiles=profiles,
                     bios=bios,
                     user_mids=umids,
+                    user_mids2=umids2,
                     lambdas=coup.get("lambdas"),
                     arm_cos=coup.get("arm_cos"),
                 )
@@ -5378,12 +5502,144 @@ def remulot_existing_run(
     log(f"Remulot OK → {out_dir} ({len(data['modalities'])} modalités, backend={backend})")
 
 
+def rebuild_networks_existing_run(out_dir: Path) -> None:
+    """Recalcule network / network2 (couplés : un graphe par bras) sans relancer le CP."""
+    out_dir = Path(out_dir)
+    payload_path = out_dir / "payload.json"
+    if not payload_path.is_file():
+        raise SystemExit(f"payload.json manquant dans {out_dir}")
+    data = json.loads(payload_path.read_text(encoding="utf-8"))
+    sn: dict[str, str] = {}
+    pool_path = out_dir / "user_pool.csv"
+    if pool_path.is_file():
+        pool = pd.read_csv(pool_path, dtype={"user_id": str})
+        sn = {str(u): str(s) for u, s in zip(pool["user_id"], pool["screen_name"])}
+    cache: dict[str, dict[str, Counter]] = {}
+
+    def load_um(src: str) -> dict[str, Counter]:
+        if src in cache:
+            return cache[src]
+        path = out_dir / f"tensor_{src}.csv"
+        if not path.is_file():
+            cache[src] = {}
+            return cache[src]
+        tdf = pd.read_csv(path, low_memory=False)
+        if "user_id" not in tdf.columns:
+            # tenseurs sans users (hturlt / ngurlt / nghtt) : pas de co-MID acteurs
+            cache[src] = {}
+            return cache[src]
+        if src == "ucdrt" and "retweeted_user_id" in tdf.columns:
+            um = user_mid_index(tdf, "user_id", "retweeted_user_id")
+        elif src == "ucdng" and "ngram" in tdf.columns:
+            um = user_mid_index(tdf, "user_id", "ngram")
+        elif src in {"uhturl", "ungurl", "uhturt"}:
+            # réseau = mode 3
+            mid_col = tdf.columns[2] if len(tdf.columns) > 2 else None
+            um = user_mid_index(tdf, "user_id", mid_col) if mid_col else {}
+        else:
+            mid_col = [c for c in tdf.columns if c not in {"user_id", "tbin", "val"}]
+            um = user_mid_index(tdf, "user_id", mid_col[0]) if mid_col else {}
+        cache[src] = um
+        return um
+
+    n_upd = 0
+    for m in data.get("modalities") or []:
+        key = m["key"]
+        arms = COUPLED_ARM_KEYS.get(key)
+        um1 = load_um(arms[0] if arms else key)
+        um2 = load_um(arms[1]) if arms else {}
+        for c in m.get("components") or []:
+            users = c.get("users") or []
+            if not users:
+                continue
+            if arms and c.get("mid2"):
+                n1 = build_component_network(
+                    users, {}, sn, key=key, arm_key=arms[0],
+                    mid_items=None, user_mids=um1,
+                )
+                n1["ck_mids"] = [str(x.get("id")) for x in (c.get("mid") or []) if x.get("id") is not None]
+                n2 = build_component_network(
+                    users, {}, sn, key=key, arm_key=arms[1],
+                    mid_items=None, user_mids=um2,
+                )
+                n2["ck_mids"] = [str(x.get("id")) for x in (c.get("mid2") or []) if x.get("id") is not None]
+                c["network"] = n1
+                c["network2"] = n2
+            else:
+                net_mid = list(c.get("mid") or [])
+                if key in {"ucdrt", "ucdng"}:
+                    net_mid = []
+                c["network"] = build_component_network(
+                    users, {}, sn, key=key, mid_items=net_mid, user_mids=um1,
+                )
+                c["network2"] = None
+            n_upd += 1
+        log(f"  réseaux {key}: {len(m.get('components') or [])} composantes")
+
+    payload_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    hour_blob = ""
+    data_js = out_dir / "data.js"
+    if data_js.is_file():
+        txt = data_js.read_text(encoding="utf-8")
+        if "window.HEAT_CP_HOUR" in txt:
+            hour_blob = "\n" + txt[txt.index("window.HEAT_CP_HOUR"):]
+    data_js.write_text(
+        "window.HEAT_CP = " + json.dumps(data, ensure_ascii=False) + ";" + hour_blob,
+        encoding="utf-8",
+    )
+    try:
+        from build_rapport import write_reports
+
+        write_reports(out_dir)
+    except Exception as e:
+        log(f"  rapports non régénérés: {e}")
+    log(f"Réseaux OK → {out_dir} ({n_upd} composantes)")
+
+
+def filter_tensor_ngrams_min_len(out_dir: Path, *, min_n: int = 3) -> list[str]:
+    """Filtre les CSV n-grammes pour ne garder que n≥min_n (trigrammes+). Retourne clés touchées."""
+    out_dir = Path(out_dir)
+    touched: list[str] = []
+    ngram_keys = (
+        "ubigram", "ubigram_orig", "ubio", "ucdng", "ungurl", "ngurlt", "nghtt",
+    )
+    for key in ngram_keys:
+        path = out_dir / f"tensor_{key}.csv"
+        if not path.is_file():
+            continue
+        df = pd.read_csv(path, low_memory=False)
+        col = "ngram" if "ngram" in df.columns else (
+            "bio_ngram" if "bio_ngram" in df.columns else None
+        )
+        if col is None:
+            continue
+        before = len(df)
+        keep = df[col].astype(str).map(lambda s: s.count("_") + 1) >= int(min_n)
+        df2 = df.loc[keep].copy()
+        if len(df2) == before:
+            continue
+        df2.to_csv(path, index=False)
+        touched.append(key)
+        log(f"  filtre n≥{min_n} {key}: {before:,} → {len(df2):,} lignes")
+    return touched
+
+
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="HEAT CP multi-tenseurs → HTML")
     p.add_argument("--csv", type=Path, default=DEFAULT_CSV)
     p.add_argument("--out", type=Path, default=ROOT, help="Dossier sortie (défaut: run_<phase>_<bin>_simple)")
     p.add_argument("--phase", choices=list(PHASES), default="P1")
     p.add_argument("--time-bin", choices=["day", "hour", "minute"], default="day", dest="time_bin")
+    p.add_argument(
+        "--rebuild-networks",
+        action="store_true",
+        help="Recalcule network/network2 (2 graphes pour couplés) sans relancer le CP",
+    )
+    p.add_argument(
+        "--filter-ngrams-min3",
+        action="store_true",
+        help="Filtre tensor_* n-grammes à n≥3 (trigrammes+) puis utile avant --remulot",
+    )
     p.add_argument(
         "--enrich-profiles",
         action="store_true",
@@ -5478,7 +5734,13 @@ if __name__ == "__main__":
     out = Path(args.out).resolve()
     if out == ROOT.resolve():
         out = ROOT / f"run_{args.phase.lower()}_{args.time_bin}_simple"
-    if args.enrich_profiles:
+    if args.filter_ngrams_min3:
+        filter_tensor_ngrams_min_len(out, min_n=3)
+        if not (args.remulot or args.rebuild_networks or args.enrich_profiles):
+            raise SystemExit(0)
+    if args.rebuild_networks:
+        rebuild_networks_existing_run(out)
+    elif args.enrich_profiles:
         enrich_existing_run(
             out,
             csv_path=args.csv,

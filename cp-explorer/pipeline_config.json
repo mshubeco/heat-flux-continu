@@ -50,17 +50,18 @@
     "coupled_ucd_uut",
     "coupled_ucd_ucort",
     "coupled_ubio_ucort",
-    "coupled_umed_ucort"
+    "coupled_umed_ucort",
+    "coupled_uut_ubigram"
   ],
   "err_nnz": {
     "uut": 0.9363,
     "uurlt": 0.9649,
     "uudom": 0.7656,
     "uht": 0.8009,
-    "ubigram": 0.96,
+    "ubigram": 0.9541,
     "uemb": 0.9071,
     "utrigram": 0.9303,
-    "ubigram_orig": 0.9626,
+    "ubigram_orig": 0.9187,
     "uemb_orig": 0.9016,
     "utrigram_orig": 0.9028,
     "uurlt_orig": 0.9551,
@@ -70,7 +71,7 @@
     "ucd": 0.9849,
     "ucdrt": 0.9874,
     "ucdng": 0.9896,
-    "ubio": 0.9077,
+    "ubio": 0.6291,
     "ubio_ht": 0.7445,
     "uname": 0.9127,
     "umed_orig": 0.4852,
@@ -92,7 +93,8 @@
     "coupled_ucd_uut": null,
     "coupled_ucd_ucort": null,
     "coupled_ubio_ucort": null,
-    "coupled_umed_ucort": null
+    "coupled_umed_ucort": null,
+    "coupled_uut_ubigram": null
   },
   "top_actor": {
     "uut": "@JoeMondesi63736",
@@ -159,11 +161,11 @@
       15.42
     ],
     "ubigram": [
-      23.17,
-      20.79,
-      20.52,
-      18.29,
-      17.24
+      21.66,
+      21.12,
+      20.42,
+      18.48,
+      18.31
     ],
     "uemb": [
       21.71,
@@ -180,11 +182,11 @@
       17.51
     ],
     "ubigram_orig": [
-      23.85,
-      23.38,
-      21.96,
-      19.38,
-      11.43
+      23.6,
+      21.01,
+      20.64,
+      17.71,
+      17.03
     ],
     "uemb_orig": [
       24.19,
@@ -250,11 +252,11 @@
       16.86
     ],
     "ubio": [
-      23.39,
-      21.19,
-      19.57,
-      18.21,
-      17.64
+      21.86,
+      20.32,
+      20.15,
+      19.42,
+      18.24
     ],
     "ubio_ht": [
       23.94,
@@ -327,18 +329,18 @@
       17.95
     ],
     "coupled_ubigram_uurlt": [
-      25.09,
-      25.08,
-      19.09,
-      16.28,
-      14.46
+      35.98,
+      30.88,
+      21.83,
+      7.34,
+      3.96
     ],
     "coupled_cort_ubigram_orig": [
-      21.64,
-      20.54,
-      20.23,
-      19.71,
-      17.89
+      22.85,
+      22.03,
+      19.3,
+      18.09,
+      17.73
     ],
     "coupled_ucort_uurlt_orig": [
       21.14,
@@ -348,18 +350,18 @@
       17.59
     ],
     "coupled_umed_ubigram_orig": [
-      26.49,
-      20.11,
-      19.01,
-      17.56,
-      16.83
+      26.5,
+      22.38,
+      18.32,
+      16.47,
+      16.35
     ],
     "coupled_ucd_ubio": [
-      23.67,
-      20.66,
-      19.82,
-      18.08,
-      17.77
+      22.52,
+      20.7,
+      20.58,
+      18.56,
+      17.63
     ],
     "coupled_uurlt_ucort": [
       33.97,
@@ -397,11 +399,11 @@
       16.19
     ],
     "coupled_ubio_ucort": [
-      49.42,
-      49.41,
-      0.42,
-      0.39,
-      0.36
+      24.38,
+      20.94,
+      19.94,
+      17.56,
+      17.19
     ],
     "coupled_umed_ucort": [
       23.95,
@@ -409,6 +411,13 @@
       22.67,
       15.44,
       14.06
+    ],
+    "coupled_uut_ubigram": [
+      26.22,
+      26.18,
+      16.51,
+      16.46,
+      14.64
     ]
   },
   "embed_k": "uemb_orig"

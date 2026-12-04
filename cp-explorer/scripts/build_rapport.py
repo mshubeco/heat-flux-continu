@@ -389,7 +389,19 @@ table.actor-metrics .toplist li { white-space:nowrap; }
 .sig-block h4 { margin:0 0 2px; font:600 15px/1.3 Georgia,serif; color:var(--ink); }
 .sig-block .sig-sub { margin:0 0 8px; color:var(--muted); font-size:12px; }
 .plot.sig-plot { height:420px; border:1px solid var(--line); border-radius:10px; background:#fbfcfd; }
-.plot.net-plot { height:400px; border:1px solid var(--line); border-radius:12px; background:#fbfcfd; }
+.plot.net-plot { height:460px; border:1px solid var(--line); border-radius:14px; background:linear-gradient(165deg,#f7faf9 0%,#f3f6f8 100%); }
+.net-pair { display:grid; grid-template-columns:1fr; gap:14px; }
+@media (min-width:980px){
+  .net-pair.dual { grid-template-columns:1fr 1fr; }
+}
+.net-pane {
+  background:var(--card); border:1px solid var(--line); border-radius:14px;
+  padding:10px 12px 8px; min-width:0;
+}
+.net-pane h5 {
+  margin:0 0 6px; font:600 13px/1.3 Georgia,serif; color:var(--ink);
+  letter-spacing:.01em;
+}
 .net-legend {
   display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center;
   margin:0 0 8px; font-size:12px; color:var(--muted);
@@ -739,10 +751,10 @@ const CFG_BLURBS = {
   uurlt: "Qui partage quel lien. Diffusion d’objets documentaires / media précis.",
   uudom: "Comme uurlt au niveau du site (bfmtv.com…). Familles de sources.",
   uht: "Qui utilise quels tags. Cadres lexicaux de campagne / collectifs.",
-  ubigram: "MID = n-grammes candidats (n=2..4, PMI + longest-match). Sync lexicale.",
+  ubigram: "MID = n-grammes candidats (n=3..4, PMI + longest-match). Sync lexicale.",
   uemb: "MID = clusters KMeans sur embeddings MiniLM (paraphrase-multilingual) — pendant sémantique des n-grammes.",
   utrigram: "MID = trigramme (3 lemmes) : formules copiées, plus spécifiques.",
-  ubigram_orig: "N-grammes candidats sur tweets propres seulement (hors RT).",
+  ubigram_orig: "N-grammes candidats (≥trigramme) sur tweets propres seulement (hors RT).",
   uemb_orig: "Clusters embedding sur tweets propres seulement (hors RT).",
   utrigram_orig: "Trigrammes sur tweets propres seulement (hors RT).",
   uurlt_orig: "URLs en publication propre seulement (hors RT).",
@@ -754,7 +766,7 @@ const CFG_BLURBS = {
   ucd: "Jour de création du compte (snowflake, YYYY-MM-DD) × activité.",
   ucdrt: "Émetteur × jour de création × cible RT (sans bin d’activité).",
   ucdng: "Émetteur × jour de création × n-gramme lemmatisé (sans bin d’activité).",
-  ubio: "N-grammes bio candidats (n=2..4, PMI + longest-match) × activité.",
+  ubio: "N-grammes bio candidats (n=3..4, PMI + longest-match) × activité.",
   ubio_ht: "Hashtags de bio × activité.",
   uname: "Tokens du display name × activité.",
   coupled_ubigram_uurlt: "A · N-gramme hors RT × URL — USER commun (bras lexical = pubs propres).",
@@ -1226,11 +1238,23 @@ function modSectionHtml(m, grain){
           </div>
         </details>
         <details class="comp-fold" id="cnet-fold-${dk}-c${c.id}" data-deep="net">
-          <summary>Réseau (co-occurrences facteur B) <span class="hint">ouvrir si besoin</span></summary>
+          <summary>${(m.coupled && c.network2) ? "Réseaux (bras 1 ∥ bras 2)" : "Réseau (co-occurrences facteur B)"} <span class="hint">ouvrir si besoin</span></summary>
           <div class="fold-body">
-            <p class="cap">Liens = objets du facteur B partagés · AF 2D</p>
-            <div class="net-legend" id="cnetleg-${dk}-c${c.id}"></div>
-            <div id="cnet-${dk}-c${c.id}" class="plot net-plot"></div>
+            <p class="cap">${(m.coupled && (c.network2 || c.mid2))
+              ? "Un graphe par variable MID du couplé · liens = objets partagés · spatialisation AF 2D + spring"
+              : "Liens = objets du facteur B partagés · AF 2D + spring"}</p>
+            <div class="net-pair${(m.coupled && (c.network2 || c.mid2)) ? " dual" : ""}" id="cnetpair-${dk}-c${c.id}">
+              <div class="net-pane">
+                <h5 id="cnettitle-${dk}-c${c.id}">Bras 1</h5>
+                <div class="net-legend" id="cnetleg-${dk}-c${c.id}"></div>
+                <div id="cnet-${dk}-c${c.id}" class="plot net-plot"></div>
+              </div>
+              <div class="net-pane" id="cnet2wrap-${dk}-c${c.id}" ${(c.network2 || (m.coupled && c.mid2)) ? "" : "hidden"}>
+                <h5 id="cnet2title-${dk}-c${c.id}">Bras 2</h5>
+                <div class="net-legend" id="cnet2leg-${dk}-c${c.id}"></div>
+                <div id="cnet2-${dk}-c${c.id}" class="plot net-plot"></div>
+              </div>
+            </div>
           </div>
         </details>
         <details class="comp-fold" id="cact-fold-${dk}-c${c.id}" data-deep="actors">
@@ -1389,7 +1413,22 @@ function noverlapPixels(nodes, pos, sizeFn, iters){
   }
   return pos;
 }
-function paintNetwork(elId, network, color){
+function netPalette(theme){
+  // deux thèmes distincts pour bras 1 / bras 2 (nœuds = poids CP, liens = n_shared)
+  if (theme === "arm2") {
+    return {
+      node: [[0,"#d7e0ea"],[0.4,"#3d5a80"],[0.72,"#7b4b94"],[1,"#9b2226"]],
+      edge: [[0,"#c5d4e0"],[0.35,"#4a6fa5"],[0.65,"#8e5ea8"],[1,"#ae3b4a"]],
+      tip:"#1c2a3a", tipBorder:"#3d5a80", paper:"#f6f8fb", ink:"#1c2a3a", strong:"#7b4b94"
+    };
+  }
+  return {
+    node: [[0,"#d5e8e4"],[0.4,"#1a7a72"],[0.72,"#c47a1a"],[1,"#9a3412"]],
+    edge: [[0,"#c9ddd8"],[0.35,"#2a8f86"],[0.65,"#d0892a"],[1,"#b45309"]],
+    tip:"#14323f", tipBorder:"#1a7a72", paper:"#f7faf9", ink:"#14323f", strong:"#c47a1a"
+  };
+}
+function paintNetwork(elId, network, color, theme){
   const el = document.getElementById(elId);
   if (!el) return;
   const net = network || {nodes:[], edges:[]};
@@ -1399,7 +1438,8 @@ function paintNetwork(elId, network, color){
     el.innerHTML = "<p class='cap' style='padding:16px'>Aucun acteur.</p>";
     return;
   }
-  const W = Math.max(720, el.clientWidth || 800), H = 580;
+  const pal = netPalette(theme || "arm1");
+  const W = Math.max(560, el.clientWidth || 720), H = 520;
   const maxDeg = Math.max(...nodes.map(n => Number(n.degree)||0), 1);
   let pos = {};
   const hasPca = nodes.some(n => n.x != null) || String(net.layout||"").startsWith("pca");
@@ -1407,26 +1447,29 @@ function paintNetwork(elId, network, color){
     const xs = nodes.map(n => Number(n.x)||0), ys = nodes.map(n => Number(n.y)||0);
     const minX=Math.min(...xs), maxX=Math.max(...xs), minY=Math.min(...ys), maxY=Math.max(...ys);
     const sx = (maxX-minX)||1, sy = (maxY-minY)||1;
-    const pad = 70;
+    const pad = 78;
+    // projection AF + léger stretch pour aérer
     nodes.forEach(n => {
+      const nx = ((Number(n.x)||0)-minX)/sx;
+      const ny = ((Number(n.y)||0)-minY)/sy;
       pos[n.id] = {
-        x: pad + ((Number(n.x)||0)-minX)/sx * (W-2*pad),
-        y: pad + ((Number(n.y)||0)-minY)/sy * (H-2*pad)
+        x: pad + Math.pow(nx, 0.92) * (W-2*pad),
+        y: pad + Math.pow(ny, 0.92) * (H-2*pad)
       };
     });
   } else {
-    pos = forceLayout(nodes, edges, W, H, 120);
+    pos = forceLayout(nodes, edges, W, H, 140);
   }
   // anti-chevauchement pixel (rayon ∝ taille degré)
   const sizeOf = (id) => {
     const n = nodes.find(x => x.id === id);
     return nodeSizeByDegree(n && n.degree, maxDeg);
   };
-  pos = noverlapPixels(nodes, pos, sizeOf, 100);
+  pos = noverlapPixels(nodes, pos, sizeOf, 120);
   // clip soft dans le cadre
   nodes.forEach(n => {
-    pos[n.id].x = Math.max(40, Math.min(W-40, pos[n.id].x));
-    pos[n.id].y = Math.max(40, Math.min(H-40, pos[n.id].y));
+    pos[n.id].x = Math.max(44, Math.min(W-44, pos[n.id].x));
+    pos[n.id].y = Math.max(44, Math.min(H-44, pos[n.id].y));
   });
 
   const modeLab = net.mode_label || (net.mode === "rt" ? "RT entre acteurs" : "Co-objets MID");
@@ -1439,14 +1482,13 @@ function paintNetwork(elId, network, color){
   const shareCounts = edges.map(nShared);
   const maxShare = Math.max(...shareCounts, 1);
   const maxWcp = Math.max(...nodes.map(n => Number(n.w)||0), 1e-9);
-  const CP_SCALE = [
-    [0, "#c8ddda"], [0.35, "#0f6e6a"], [0.65, "#c47a1a"], [1, "#9a3412"]
-  ];
-  function lerpColor(t){
+  const CP_SCALE = pal.node;
+  const EDGE_SCALE = pal.edge;
+  function lerpScale(scale, t){
     const x = Math.max(0, Math.min(1, t));
-    let a=CP_SCALE[0], b=CP_SCALE[CP_SCALE.length-1];
-    for (let i=0;i<CP_SCALE.length-1;i++){
-      if (x >= CP_SCALE[i][0] && x <= CP_SCALE[i+1][0]){ a=CP_SCALE[i]; b=CP_SCALE[i+1]; break; }
+    let a=scale[0], b=scale[scale.length-1];
+    for (let i=0;i<scale.length-1;i++){
+      if (x >= scale[i][0] && x <= scale[i+1][0]){ a=scale[i]; b=scale[i+1]; break; }
     }
     const u = (x - a[0]) / ((b[0]-a[0])||1);
     const pa=a[1], pb=b[1];
@@ -1455,6 +1497,7 @@ function paintNetwork(elId, network, color){
     const r=Math.round(ra+(rb-ra)*u), g=Math.round(ga+(gb-ga)*u), bl=Math.round(ba+(bb-ba)*u);
     return `rgb(${r},${g},${bl})`;
   }
+  function lerpColor(t){ return lerpScale(EDGE_SCALE, t); }
   function edgeWidth(ns){
     const rel = Math.sqrt((Number(ns)||0) / maxShare);
     return 0.9 + 5.5 * rel; // mince → épais selon n_shared
@@ -1517,8 +1560,8 @@ function paintNetwork(elId, network, color){
       Object.assign(tip.style, {
         position:"absolute", display:"none", zIndex:"40", pointerEvents:"none",
         maxWidth:"360px", padding:"8px 11px", borderRadius:"8px",
-        background:"#14323f", color:"#f4faf9", fontSize:"12px", lineHeight:"1.4",
-        boxShadow:"0 6px 18px rgba(0,0,0,.28)", border:"1px solid #0f6e6a"
+        background:pal.tip, color:"#f4faf9", fontSize:"12px", lineHeight:"1.4",
+        boxShadow:"0 8px 22px rgba(20,40,50,.22)", border:"1px solid "+pal.tipBorder
       });
       gd.style.position = "relative";
       gd.appendChild(tip);
@@ -1583,7 +1626,7 @@ function paintNetwork(elId, network, color){
         ((Number(n.degree)||0) >= degThresh || (Number(n.w)||0) >= wThresh) ? n.label : ""
       ),
       textposition:"top center",
-      textfont:{ size:10, color:"#14323f" },
+      textfont:{ size:10, color:pal.ink, family:"Georgia, serif" },
       cliponaxis:false,
       customdata:subset.map(n => ({
         id:n.id, label:n.label, w:n.w, n_tweets:n.n_tweets,
@@ -1596,12 +1639,12 @@ function paintNetwork(elId, network, color){
         cmin:0, cmax:maxWcp,
         opacity: fade,
         line:{
-          width: subset.map(n => (Number(n.w)||0) >= wThresh ? 2.4 : 1.1),
-          color: subset.map(n => (Number(n.w)||0) >= wThresh ? "#9a3412" : "#ffffff")
+          width: subset.map(n => (Number(n.w)||0) >= wThresh ? 2.2 : 1.0),
+          color: subset.map(n => (Number(n.w)||0) >= wThresh ? pal.strong : "#ffffff")
         },
         colorbar: name === "Acteurs (poids CP)" ? {
           title:{ text:"poids CP", font:{size:11} },
-          thickness:12, len:0.45, y:0.35, tickfont:{size:10}
+          thickness:11, len:0.42, y:0.32, tickfont:{size:10}
         } : undefined,
         showscale: name === "Acteurs (poids CP)"
       },
@@ -1614,16 +1657,16 @@ function paintNetwork(elId, network, color){
   const linked = nodes.filter(n => !n.isolated);
   const isol = nodes.filter(n => n.isolated);
   const traces = edgeTraces.concat([
-    nodeTrace(linked, "Acteurs (poids CP)", 0.92),
-    ...(isol.length ? [nodeTrace(isol, "Sans lien", 0.4)] : [])
+    nodeTrace(linked, "Acteurs (poids CP)", 0.94),
+    ...(isol.length ? [nodeTrace(isol, "Sans lien", 0.38)] : [])
   ]);
   Plotly.newPlot(elId, traces, {
-    margin:{t:36,r:72,b:20,l:20},
-    paper_bgcolor:"#fbfcfd", plot_bgcolor:"#fbfcfd",
-    title:{ text: modeLab + " · lien couleur/épaisseur∝n distincts partagés · nœud=poids CP", font:{size:12, color:"#5a6570"} },
-    xaxis:{visible:false, zeroline:false, showgrid:false, scaleanchor:"y", scaleratio:1, range:[-10, W+10]},
-    yaxis:{visible:false, zeroline:false, showgrid:false, range:[-10, H+10]},
-    legend:{orientation:"h", y:1.16, font:{size:10}},
+    margin:{t:40,r:68,b:18,l:18},
+    paper_bgcolor:pal.paper, plot_bgcolor:pal.paper,
+    title:{ text: modeLab + " · liens ∝ objets partagés · nœuds = poids CP", font:{size:11, color:"#5a6570"} },
+    xaxis:{visible:false, zeroline:false, showgrid:false, scaleanchor:"y", scaleratio:1, range:[-8, W+8]},
+    yaxis:{visible:false, zeroline:false, showgrid:false, range:[-8, H+8]},
+    legend:{orientation:"h", y:1.14, font:{size:10}},
     hovermode:"closest",
     dragmode:"pan"
   }, {
@@ -2332,8 +2375,14 @@ function paintCompDeep(dk, c, col, m, kind){
   const flag = `deep-${dk}-c${c.id}-${kind}`;
   if (painted.has(flag)) {
     requestAnimationFrame(() => {
-      const id = kind==="sig" ? `csig-${dk}-c${c.id}` : (kind==="net" ? `cnet-${dk}-c${c.id}` : null);
-      if (id) { const el=document.getElementById(id); if (el) try{ Plotly.Plots.resize(el);}catch(e){} }
+      if (kind==="sig") {
+        const el=document.getElementById(`csig-${dk}-c${c.id}`);
+        if (el) try{ Plotly.Plots.resize(el);}catch(e){}
+      } else if (kind==="net") {
+        [`cnet-${dk}-c${c.id}`, `cnet2-${dk}-c${c.id}`].forEach(id => {
+          const el=document.getElementById(id); if (el) try{ Plotly.Plots.resize(el);}catch(e){}
+        });
+      }
     });
     return;
   }
@@ -2342,14 +2391,36 @@ function paintCompDeep(dk, c, col, m, kind){
     paintSpatioSignature(`csig-${dk}-c${c.id}`, c, m.mid_label, col, axisMeta(m));
   } else if (kind === "net") {
     const net = c.network || {};
+    const net2 = c.network2 || null;
+    const t1 = document.getElementById(`cnettitle-${dk}-c${c.id}`);
+    const t2 = document.getElementById(`cnet2title-${dk}-c${c.id}`);
+    const wrap2 = document.getElementById(`cnet2wrap-${dk}-c${c.id}`);
+    const pair = document.getElementById(`cnetpair-${dk}-c${c.id}`);
+    if (t1) t1.textContent = net.mode_label || (m.mid_label || "Bras 1");
     const leg = document.getElementById(`cnetleg-${dk}-c${c.id}`);
     if (leg) {
       leg.innerHTML = `
-        <span><span class="sw" style="background:${col}"></span>${esc(net.mode_label||"lien tenseur")}</span>
-        <span><span class="dot" style="background:${col}"></span>Taille ∝ degré · couleur ∝ poids CP</span>
+        <span><span class="sw" style="background:#1a7a72"></span>${esc(net.mode_label||"lien tenseur")}</span>
+        <span><span class="dot" style="background:#c47a1a"></span>Taille ∝ degré · couleur ∝ poids CP</span>
         <span class="cap">${net.n_edges||0} liens · ${net.n_isolated||0} isolés</span>`;
     }
-    paintNetwork(`cnet-${dk}-c${c.id}`, net, col);
+    paintNetwork(`cnet-${dk}-c${c.id}`, net, col, "arm1");
+    if (net2 && (net2.nodes||[]).length) {
+      if (pair) pair.classList.add("dual");
+      if (wrap2) wrap2.hidden = false;
+      if (t2) t2.textContent = net2.mode_label || (m.mid2_label || "Bras 2");
+      const leg2 = document.getElementById(`cnet2leg-${dk}-c${c.id}`);
+      if (leg2) {
+        leg2.innerHTML = `
+          <span><span class="sw" style="background:#3d5a80"></span>${esc(net2.mode_label||"lien bras 2")}</span>
+          <span><span class="dot" style="background:#7b4b94"></span>Taille ∝ degré · couleur ∝ poids CP</span>
+          <span class="cap">${net2.n_edges||0} liens · ${net2.n_isolated||0} isolés</span>`;
+      }
+      paintNetwork(`cnet2-${dk}-c${c.id}`, net2, col, "arm2");
+    } else if (wrap2) {
+      wrap2.hidden = true;
+      if (pair) pair.classList.remove("dual");
+    }
   } else if (kind === "actors") {
     const actorsBox = document.getElementById(`cactors-${dk}-c${c.id}`);
     if (actorsBox) actorsBox.innerHTML = actorMetricsTable(c.users, c.users_excluded);
@@ -2641,7 +2712,11 @@ table.actor-metrics .toplist li { white-space:nowrap; }
 .sig-block h4 { margin:0 0 2px; font:600 15px/1.3 Georgia,serif; color:var(--ink); }
 .sig-block .sig-sub { margin:0 0 8px; color:var(--muted); font-size:12px; }
 .plot.sig-plot { height:420px; border:1px solid var(--line); border-radius:10px; background:#fbfcfd; }
-.plot.net-plot { height:400px; border:1px solid var(--line); border-radius:12px; background:#fbfcfd; }
+.plot.net-plot { height:460px; border:1px solid var(--line); border-radius:14px; background:linear-gradient(165deg,#f7faf9 0%,#f3f6f8 100%); }
+.net-pair { display:grid; grid-template-columns:1fr; gap:14px; }
+@media (min-width:980px){ .net-pair.dual { grid-template-columns:1fr 1fr; } }
+.net-pane { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 12px 8px; min-width:0; }
+.net-pane h5 { margin:0 0 6px; font:600 13px/1.3 Georgia,serif; color:var(--ink); }
 .net-legend { display:flex; flex-wrap:wrap; gap:10px 16px; margin:0 0 8px; font-size:12px; color:var(--muted); }
 .net-legend .sw { display:inline-block; width:18px; height:3px; border-radius:2px; margin-right:6px; vertical-align:middle; }
 </style>
@@ -2953,8 +3028,18 @@ else {
             <h4>Signature spatio-temporelle</h4>
             <div id="csig-c${c.id}" class="plot sig-plot"></div>
           </div>
-          <div class="net-legend" id="cnetleg-c${c.id}"></div>
-          <div id="cnet-c${c.id}" class="plot net-plot"></div>
+          <div class="net-pair${(m.coupled && (c.network2 || c.mid2)) ? " dual" : ""}">
+            <div class="net-pane">
+              <h5>${esc((c.network&&c.network.mode_label) || m.mid_label || "Bras 1")}</h5>
+              <div class="net-legend" id="cnetleg-c${c.id}"></div>
+              <div id="cnet-c${c.id}" class="plot net-plot"></div>
+            </div>
+            ${(m.coupled && (c.network2 || c.mid2)) ? `<div class="net-pane">
+              <h5>${esc((c.network2&&c.network2.mode_label) || m.mid2_label || "Bras 2")}</h5>
+              <div class="net-legend" id="cnet2leg-c${c.id}"></div>
+              <div id="cnet2-c${c.id}" class="plot net-plot"></div>
+            </div>` : ""}
+          </div>
           <div class="actor-metrics-wrap" id="cactors-c${c.id}"></div>
           <h4 style="margin:16px 0 6px;font-size:13px">Publications liées</h4>
           <div class="pubs-panel" id="cpubs-c${c.id}"></div>
@@ -3010,30 +3095,40 @@ else {
     }
     return pos;
   }
-  function paintNetwork(elId, network, color){
+  function paintNetwork(elId, network, color, theme){
     const el=document.getElementById(elId); if(!el) return;
     const net=network||{}, nodes=net.nodes||[], edges=net.edges||[];
     if(!nodes.length){ el.innerHTML="<p class='cap' style='padding:16px'>Aucun acteur.</p>"; return; }
-    const W=Math.max(720,el.clientWidth||800), H=580;
+    const pal = theme==="arm2"
+      ? {node:[[0,"#d7e0ea"],[0.4,"#3d5a80"],[0.72,"#7b4b94"],[1,"#9b2226"]],
+         edge:[[0,"#c5d4e0"],[0.35,"#4a6fa5"],[0.65,"#8e5ea8"],[1,"#ae3b4a"]],
+         tip:"#1c2a3a", tipBorder:"#3d5a80", paper:"#f6f8fb", ink:"#1c2a3a", strong:"#7b4b94"}
+      : {node:[[0,"#d5e8e4"],[0.4,"#1a7a72"],[0.72,"#c47a1a"],[1,"#9a3412"]],
+         edge:[[0,"#c9ddd8"],[0.35,"#2a8f86"],[0.65,"#d0892a"],[1,"#b45309"]],
+         tip:"#14323f", tipBorder:"#1a7a72", paper:"#f7faf9", ink:"#14323f", strong:"#c47a1a"};
+    const W=Math.max(560,el.clientWidth||720), H=520;
     const maxDeg=Math.max(...nodes.map(n=>Number(n.degree)||0),1);
     let pos={};
     if(String(net.layout||"").startsWith("pca") || nodes.some(n=>n.x!=null)){
       const xs=nodes.map(n=>Number(n.x)||0), ys=nodes.map(n=>Number(n.y)||0);
       const minX=Math.min(...xs), maxX=Math.max(...xs), minY=Math.min(...ys), maxY=Math.max(...ys);
-      const sx=(maxX-minX)||1, sy=(maxY-minY)||1, pad=70;
-      nodes.forEach(n=>{ pos[n.id]={x:pad+((Number(n.x)||0)-minX)/sx*(W-2*pad), y:pad+((Number(n.y)||0)-minY)/sy*(H-2*pad)}; });
-    } else pos=forceLayout(nodes,edges,W,H,120);
+      const sx=(maxX-minX)||1, sy=(maxY-minY)||1, pad=78;
+      nodes.forEach(n=>{
+        const nx=((Number(n.x)||0)-minX)/sx, ny=((Number(n.y)||0)-minY)/sy;
+        pos[n.id]={x:pad+Math.pow(nx,0.92)*(W-2*pad), y:pad+Math.pow(ny,0.92)*(H-2*pad)};
+      });
+    } else pos=forceLayout(nodes,edges,W,H,140);
     const sizeOf=id=>{ const n=nodes.find(x=>x.id===id); return nodeSizeByDegree(n&&n.degree,maxDeg); };
-    pos=noverlapPixels(nodes,pos,sizeOf,100);
-    nodes.forEach(n=>{ pos[n.id].x=Math.max(40,Math.min(W-40,pos[n.id].x)); pos[n.id].y=Math.max(40,Math.min(H-40,pos[n.id].y)); });
+    pos=noverlapPixels(nodes,pos,sizeOf,120);
+    nodes.forEach(n=>{ pos[n.id].x=Math.max(44,Math.min(W-44,pos[n.id].x)); pos[n.id].y=Math.max(44,Math.min(H-44,pos[n.id].y)); });
     const modeLab=net.mode_label||"lien tenseur", edgeFr=net.edge_fr||"objets partagés";
     function nShared(e){ return e.n_shared!=null?Number(e.n_shared)||0:(e.shared||e.shared_targets||[]).length; }
     const shareCounts=edges.map(nShared), maxShare=Math.max(...shareCounts,1);
     const maxWcp=Math.max(...nodes.map(n=>Number(n.w)||0),1e-9);
-    const CP_SCALE=[[0,"#c8ddda"],[0.35,"#0f6e6a"],[0.65,"#c47a1a"],[1,"#9a3412"]];
+    const CP_SCALE=pal.node, EDGE_SCALE=pal.edge;
     function lerpColor(t){
-      const x=Math.max(0,Math.min(1,t)); let a=CP_SCALE[0], b=CP_SCALE[CP_SCALE.length-1];
-      for(let i=0;i<CP_SCALE.length-1;i++) if(x>=CP_SCALE[i][0]&&x<=CP_SCALE[i+1][0]){ a=CP_SCALE[i]; b=CP_SCALE[i+1]; break; }
+      const x=Math.max(0,Math.min(1,t)); let a=EDGE_SCALE[0], b=EDGE_SCALE[EDGE_SCALE.length-1];
+      for(let i=0;i<EDGE_SCALE.length-1;i++) if(x>=EDGE_SCALE[i][0]&&x<=EDGE_SCALE[i+1][0]){ a=EDGE_SCALE[i]; b=EDGE_SCALE[i+1]; break; }
       const u=(x-a[0])/((b[0]-a[0])||1);
       const pa=a[1], pb=b[1];
       const ra=parseInt(pa.slice(1,3),16),ga=parseInt(pa.slice(3,5),16),ba=parseInt(pa.slice(5,7),16);
@@ -3072,8 +3167,8 @@ else {
       if(!tip){
         tip=document.createElement("div"); tip.className="net-edge-tip"; tip.setAttribute("role","tooltip");
         Object.assign(tip.style,{position:"absolute",display:"none",zIndex:"40",pointerEvents:"none",maxWidth:"360px",
-          padding:"8px 11px",borderRadius:"8px",background:"#14323f",color:"#f4faf9",fontSize:"12px",lineHeight:"1.4",
-          boxShadow:"0 6px 18px rgba(0,0,0,.28)",border:"1px solid #0f6e6a"});
+          padding:"8px 11px",borderRadius:"8px",background:pal.tip,color:"#f4faf9",fontSize:"12px",lineHeight:"1.4",
+          boxShadow:"0 8px 22px rgba(20,40,50,.22)",border:"1px solid "+pal.tipBorder});
         gd.style.position="relative"; gd.appendChild(tip);
       }
       const toPix=(x,y)=>{ try{ const xa=gd._fullLayout.xaxis,ya=gd._fullLayout.yaxis; return {x:xa._offset+xa.l2p(x),y:ya._offset+ya.l2p(y)}; }catch(e){ return {x,y}; } };
@@ -3099,21 +3194,21 @@ else {
     const mk=(subset,name,fade)=>({type:"scatter",mode:"markers+text",name,
       x:subset.map(n=>pos[n.id].x),y:subset.map(n=>pos[n.id].y),
       text:subset.map(n=>((Number(n.degree)||0)>=degThresh||(Number(n.w)||0)>=wThresh)?n.label:""),
-      textposition:"top center",textfont:{size:10,color:"#14323f"},cliponaxis:false,
+      textposition:"top center",textfont:{size:10,color:pal.ink,family:"Georgia, serif"},cliponaxis:false,
       customdata:subset.map(n=>({label:n.label,w:n.w,degree:n.degree,n_tweets:n.n_tweets,share_rt:n.share_rt})),
       marker:{size:subset.map(n=>nodeSizeByDegree(n.degree,maxDeg)),
         color:subset.map(n=>Number(n.w)||0),colorscale:CP_SCALE,cmin:0,cmax:maxWcp,opacity:fade,
-        line:{width:subset.map(n=>(Number(n.w)||0)>=wThresh?2.4:1.1),color:subset.map(n=>(Number(n.w)||0)>=wThresh?"#9a3412":"#ffffff")},
-        colorbar:name==="Acteurs (poids CP)"?{title:{text:"poids CP",font:{size:11}},thickness:12,len:0.45,y:0.35,tickfont:{size:10}}:undefined,
+        line:{width:subset.map(n=>(Number(n.w)||0)>=wThresh?2.2:1.0),color:subset.map(n=>(Number(n.w)||0)>=wThresh?pal.strong:"#ffffff")},
+        colorbar:name==="Acteurs (poids CP)"?{title:{text:"poids CP",font:{size:11}},thickness:11,len:0.42,y:0.32,tickfont:{size:10}}:undefined,
         showscale:name==="Acteurs (poids CP)"},
       hovertemplate:"<b>%{customdata.label}</b><br>poids CP <b>%{customdata.w:.3f}</b><br>degré <b>%{customdata.degree}</b><extra></extra>"});
-    traces.push(mk(nodes.filter(n=>!n.isolated),"Acteurs (poids CP)",.92));
-    const isol=nodes.filter(n=>n.isolated); if(isol.length) traces.push(mk(isol,"Sans lien",.4));
-    Plotly.newPlot(elId,traces,{margin:{t:36,r:72,b:20,l:20},paper_bgcolor:"#fbfcfd",plot_bgcolor:"#fbfcfd",
-      title:{text:modeLab+" · lien couleur/épaisseur∝n distincts partagés · nœud=poids CP",font:{size:12,color:"#5a6570"}},
-      xaxis:{visible:false,zeroline:false,showgrid:false,scaleanchor:"y",scaleratio:1,range:[-10,W+10]},
-      yaxis:{visible:false,zeroline:false,showgrid:false,range:[-10,H+10]},
-      legend:{orientation:"h",y:1.16,font:{size:10}},hovermode:"closest",dragmode:"pan"},
+    traces.push(mk(nodes.filter(n=>!n.isolated),"Acteurs (poids CP)",.94));
+    const isol=nodes.filter(n=>n.isolated); if(isol.length) traces.push(mk(isol,"Sans lien",.38));
+    Plotly.newPlot(elId,traces,{margin:{t:40,r:68,b:18,l:18},paper_bgcolor:pal.paper,plot_bgcolor:pal.paper,
+      title:{text:modeLab+" · liens ∝ objets partagés · nœuds = poids CP",font:{size:11,color:"#5a6570"}},
+      xaxis:{visible:false,zeroline:false,showgrid:false,scaleanchor:"y",scaleratio:1,range:[-8,W+8]},
+      yaxis:{visible:false,zeroline:false,showgrid:false,range:[-8,H+8]},
+      legend:{orientation:"h",y:1.14,font:{size:10}},hovermode:"closest",dragmode:"pan"},
       {responsive:true,displayModeBar:true,displaylogo:false,modeBarButtonsToInclude:["pan2d","zoom2d","autoScale2d","resetScale2d"],scrollZoom:true}).then(()=>{
       el.style.cursor="grab"; bindEdgeHover(el);
       el.on("plotly_click",ev=>{ const pt=ev?.points?.[0]; const cd=pt?.customdata; openX((cd&&(cd.label||cd))||pt?.text||""); });
@@ -3319,11 +3414,17 @@ else {
     if (box) box.innerHTML = actorMetricsTable(c.users, c.users_excluded);
     renderPubsPanel(document.getElementById("cpubs-c"+c.id), c);
     const net=c.network||{};
+    const net2=c.network2||null;
     const leg=document.getElementById("cnetleg-c"+c.id);
-    if (leg) leg.innerHTML=`<span><span class="sw" style="background:${col}"></span>${esc(net.mode_label||"lien tenseur")}</span>
-      <span class="cap">AF 2D · ${net.n_edges||0} liens · ${net.n_isolated||0} isolés / ${net.n_nodes||0}</span>
-      <span class="cap">molette=zoom · glisser=pan</span>`;
-    paintNetwork("cnet-c"+c.id, net, col);
+    if (leg) leg.innerHTML=`<span><span class="sw" style="background:#1a7a72"></span>${esc(net.mode_label||"lien tenseur")}</span>
+      <span class="cap">AF 2D · ${net.n_edges||0} liens · ${net.n_isolated||0} isolés / ${net.n_nodes||0}</span>`;
+    paintNetwork("cnet-c"+c.id, net, col, "arm1");
+    if (net2 && (net2.nodes||[]).length) {
+      const leg2=document.getElementById("cnet2leg-c"+c.id);
+      if (leg2) leg2.innerHTML=`<span><span class="sw" style="background:#3d5a80"></span>${esc(net2.mode_label||"lien bras 2")}</span>
+        <span class="cap">AF 2D · ${net2.n_edges||0} liens · ${net2.n_isolated||0} isolés / ${net2.n_nodes||0}</span>`;
+      paintNetwork("cnet2-c"+c.id, net2, col, "arm2");
+    }
   });
 
   tabs.querySelectorAll(".subtab").forEach(btn => {

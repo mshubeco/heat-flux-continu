@@ -51,10 +51,10 @@ Seul le MID change. Couplées = deux cubes avec **même facteur USER**.
 | `uurlt` | user × url × minute | objets URL |
 | `uudom` | user × domaine × minute | URL agrégée |
 | `uht` | user × hashtag × minute | cadres lexicaux |
-| `ubigram` | user × ngram_lemme × temps | n-grammes candidats n=2..4 (PMI+longest-match), tous tweets |
+| `ubigram` | user × ngram_lemme × temps | n-grammes candidats n=3..4 (PMI+longest-match), tous tweets |
 | `uemb` | user × cluster_embedding × temps | **embeddings** MiniLM → KMeans (K=100) — pendant sémantique des n-grammes |
 | `utrigram` | user × trigramme_lemme × temps | trigrammes glissants (contraste) |
-| `ubigram_orig` | user × ngram × temps | **hors RT** — n-grammes candidats production propre |
+| `ubigram_orig` | user × ngram × temps | **hors RT** — n-grammes candidats ≥trigramme (production propre) |
 | `uemb_orig` | user × cluster_embedding × temps | **hors RT** — mêmes clusters, tweets propres |
 | `utrigram_orig` | user × trigramme × temps | **hors RT** — trigrammes glissants |
 | `uurlt_orig` | user × url × temps | **hors RT** — URLs (pendant de `uurlt`) |
@@ -120,10 +120,11 @@ Valeurs : `log1p(count)`. Algo : **MuLOT** CP-ALS / CoupledALS ([AnnabelleGillet
 - Fallback `fr` (dominant sur P1).
 - Nettoyage : strip `RT @…:`, URLs, mentions ; hashtags → token.
 - Tokens ≥ 3 chars, stop-list FR/EN courte, POS non filtrée (simplemma sans spaCy).
-- **`ubigram` / `ubigram_orig` / `ubio`** : n-grammes candidats n=2..4 (PMI≥0,8, df≥2, longest-match non chevauchant) ; fallback bigrammes si aucun candidat.
-- **`utrigram` / `utrigram_orig`** : restent en fenêtres glissantes n=3 (contraste).
+- **`ubigram` / `ubigram_orig` / `ubio`** : n-grammes candidats **n=3..4** (PMI≥0,8, df≥2, longest-match non chevauchant) ; fallback trigrammes glissants si aucun candidat. Plus de bigrammes.
+- **`utrigram` / `utrigram_orig`** : fenêtres glissantes n=3 (contraste).
 - Filtre mid : ≥ `min_users_ngram` users, top `max_bigrams` / `max_trigrams`.
 - Tous tweets du pool (y compris RT nettoyés) — le signal de diffusion est aussi dans les RT.
+- Run existant : `--filter-ngrams-min3` puis `--remulot` pour aligner les `tensor_*.csv` déjà calculés.
 
 ## Acteurs & agrégats (focus analytique)
 
@@ -163,6 +164,10 @@ start run_p1_day_simple\rapport.html
 py -3.13 build_explorer.py --out run_p1_day_simple --remulot --backend mulot
 py -3.13 build_explorer.py --out run_p1_hour_simple --remulot --backend mulot
 py -3.13 build_rapport.py --out run_p1_day_simple --hour-out run_p1_hour_simple
+
+# N-grammes ≥ trigramme sur un run existant + réseaux dual (couplés)
+py -3.13 build_explorer.py --out run_p1_day_simple --filter-ngrams-min3 --remulot --remulot-keys ubigram,ubigram_orig,ubio,coupled_cort_ubigram_orig,coupled_ubigram_uurlt,coupled_umed_ubigram_orig,coupled_uut_ubigram,coupled_ucd_ubio,coupled_ubio_ucort
+py -3.13 build_explorer.py --out run_p1_day_simple --rebuild-networks
 
 # Publier sur GitHub Pages (mshubeco/heat-flux-continu/cp-explorer/)
 .\sync_to_github_pages.ps1 -Push
@@ -213,6 +218,7 @@ Couplage : seulement avec `--with-coupled`.
 
 ## Historique
 
+- 2026-12-04 — Couplés : **2 graphes réseau** (un par bras MID₁ / MID₂, ex. co-n-grammes ∥ co-RT) ; spatialisation AF+spring ; palettes bras distinctes ; n-grammes candidats **≥trigramme (n=3..4)** ; CLI `--rebuild-networks` / `--filter-ngrams-min3`.
 - 2026-12-02 — Lectures structurées (`lecture` : Quand / A / MID₁ / MID₂ + « dit / ne dit pas ») — pas de pavé unique ; limite CP explicite (pas tous×tous×mêmes dates).
 - 2026-12-02 — CoupledALS : défaut aligné MuLOT README `Map(0→0)` (USER seul) ; `share_time` optionnel non activé.
 - 2026-12-02 — `phrase_analyse` / `lecture` injectées dans payload + HTML (`build_rapport.lecture_composante`).
