@@ -68,7 +68,7 @@ Seul le MID change. Couplées = deux cubes avec **même facteur USER**.
 | `ucd` | user × creation_bin × temps | jour de création (snowflake YYYY-MM-DD) × activité |
 | `ucdrt` | user × creation_bin × cible RT | cohortes de création × cibles RT (**sans** bin d’activité) |
 | `ucdng` | user × creation_bin × n-gramme | cohortes de création × n-grammes lemmatisés (**sans** bin d’activité) |
-| `ubio` / `ubio_ht` | user × bio_ngram\|tag × temps | n-grammes bio candidats (n=2..4, PMI+longest-match) / hashtags |
+| `ubio` / `ubio_ht` | user × bio_ngram\|tag × temps | n-grammes bio candidats (n=3..4, PMI+longest-match) / hashtags |
 | `uname` | user × token display_name × temps | proxy profil (toujours dans le CSV) |
 | `coupled_ubigram_uurlt` | ubigram_orig ∥ uurlt | **A** N-gramme **hors RT** × URL |
 | `coupled_cort_ubigram_orig` | ubigram_orig ∥ ucort | **B** N-gramme hors RT × co-RT (**défaut**) |
@@ -218,7 +218,8 @@ Couplage : seulement avec `--with-coupled`.
 
 ## Historique
 
-- 2026-12-04 — Couplés : **2 graphes réseau** (un par bras MID₁ / MID₂, ex. co-n-grammes ∥ co-RT) ; spatialisation AF+spring ; palettes bras distinctes ; n-grammes candidats **≥trigramme (n=3..4)** ; CLI `--rebuild-networks` / `--filter-ngrams-min3`.
+- 2026-12-04 — Couplés : sections résultats toujours visibles — **A × MID₁ × MID₂** (grille 3), **2 signatures** (bras 1 ∥ bras 2), **2 réseaux** ; spatialisation AF+spring ; palettes bras distinctes ; n-grammes **≥trigramme (n=3..4)** ; CLI `--rebuild-networks` / `--filter-ngrams-min3`.
+- 2026-12-04 — Couplés : **2 graphes réseau** (un par bras MID₁ / MID₂, ex. co-n-grammes ∥ co-RT) ; n-grammes candidats **≥trigramme**.
 - 2026-12-02 — Lectures structurées (`lecture` : Quand / A / MID₁ / MID₂ + « dit / ne dit pas ») — pas de pavé unique ; limite CP explicite (pas tous×tous×mêmes dates).
 - 2026-12-02 — CoupledALS : défaut aligné MuLOT README `Map(0→0)` (USER seul) ; `share_time` optionnel non activé.
 - 2026-12-02 — `phrase_analyse` / `lecture` injectées dans payload + HTML (`build_rapport.lecture_composante`).

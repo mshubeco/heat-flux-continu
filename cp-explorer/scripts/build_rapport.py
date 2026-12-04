@@ -224,11 +224,23 @@ table.actor-metrics .excl-tag {
 .comp-graphs > div { min-width:0; overflow:hidden; }
 @media (min-width:900px){
   .comp-graphs { grid-template-columns:1fr 1fr; }
-  .comp-graphs.has-mid2 { grid-template-columns:1fr 1fr; }
-  .comp-graphs.has-mid2 > div:nth-child(3) { grid-column:1 / -1; }
+  /* Couplé : A | MID₁ | MID₂ côte à côte (plus de MID₂ seul en pleine largeur) */
+  .comp-graphs.has-mid2 { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+  .comp-graphs.has-mid2 > div:nth-child(3) { grid-column:auto; }
   .comp-graphs .plot-time { grid-column:1 / -1; }
 }
+@media (max-width:1100px) and (min-width:900px){
+  .comp-graphs.has-mid2 { grid-template-columns:1fr 1fr; }
+  .comp-graphs.has-mid2 > div:nth-child(3) { grid-column:1 / -1; }
+}
 .comp-graphs.who-first .plot-time { order:3; }
+.sig-pair { display:grid; grid-template-columns:1fr; gap:14px; }
+@media (min-width:1100px){ .sig-pair.dual { grid-template-columns:1fr 1fr; } }
+.sig-pane {
+  background:var(--card); border:1px solid var(--line); border-radius:12px;
+  padding:10px 12px 8px; min-width:0;
+}
+.sig-pane h5 { margin:0 0 6px; font:600 13px/1.3 Georgia,serif; color:var(--ink); }
 .hbar-empty {
   display:flex; align-items:center; justify-content:center; min-height:120px;
   padding:16px; color:var(--muted); font-size:13px; text-align:center;
@@ -1084,6 +1096,16 @@ function showSub(grain, key, which){
   if (!root) return;
   root.querySelectorAll(".subtab").forEach(b => b.classList.toggle("on", b.dataset.sub===which));
   root.querySelectorAll(".subpanel").forEach(p => { p.hidden = p.dataset.sub !== which; });
+  // Couplé : peindre signatures + réseaux quand on ouvre une Ck (sections toujours visibles)
+  if (String(which||"").startsWith("c")) {
+    const m = poolOf(grain).find(x => x.key === key);
+    const c = m && (m.components||[]).find(x => ("c"+x.id) === which);
+    if (m && m.coupled && c) {
+      const col = COLORS[((c.id||1)-1) % COLORS.length];
+      paintCompDeep(dk, c, col, m, "sig");
+      paintCompDeep(dk, c, col, m, "net");
+    }
+  }
   requestAnimationFrame(() => resizeModPlots(grain, key));
 }
 
@@ -1194,11 +1216,11 @@ function modSectionHtml(m, grain){
       <div class="subpanel" data-sub="c${c.id}" hidden>
         <div class="comp-brief" id="cbrief-${dk}-c${c.id}"></div>
         <nav class="comp-nav" aria-label="Sections C${c.id}">
-          <a href="#cwho-${dk}-c${c.id}">1 · A × B</a>
+          <a href="#cwho-${dk}-c${c.id}">1 · A × B${m.coupled?" × B₂":""}</a>
           <a href="#ctime-sec-${dk}-c${c.id}">2 · Facteur C</a>
           <a href="#cbeh-sec-${dk}-c${c.id}">3 · Suite</a>
-          <a href="#csig-fold-${dk}-c${c.id}">Signature</a>
-          <a href="#cnet-fold-${dk}-c${c.id}">Réseau</a>
+          <a href="#csig-fold-${dk}-c${c.id}">${m.coupled?"4 · Signatures":"Signature"}</a>
+          <a href="#cnet-fold-${dk}-c${c.id}">${m.coupled?"5 · Réseaux":"Réseau"}</a>
           <a href="#cact-fold-${dk}-c${c.id}">${foldActorsLabel}</a>
         </nav>
         <section class="comp-sec" id="cwho-${dk}-c${c.id}">
@@ -1230,33 +1252,57 @@ function modSectionHtml(m, grain){
             : `Non applicable — tenseur sans mode émetteur (facteur A = ${esc(ax.mode0)}).`}</p>
           <div id="cbeh-${dk}-c${c.id}"></div>
         </section>
+        ${m.coupled ? `
+        <section class="comp-sec" id="csig-fold-${dk}-c${c.id}" data-deep="sig">
+          <h4 class="sec-title"><span class="n">4</span> Signatures spatio-temporelles (bras 1 ∥ bras 2)</h4>
+          <p class="cap">w<sub>A</sub>×w<sub>C</sub> et w<sub>MID</sub>×w<sub>C</sub> pour chaque bras · pic en pointillés</p>
+          <div class="sig-pair dual">
+            <div class="sig-pane">
+              <h5>Bras 1 · ${esc(ax.mode1)}</h5>
+              <div id="csig-${dk}-c${c.id}" class="plot sig-plot"></div>
+            </div>
+            <div class="sig-pane">
+              <h5>Bras 2 · ${esc(m.mid2_label||"MID₂")}</h5>
+              <div id="csig2-${dk}-c${c.id}" class="plot sig-plot"></div>
+            </div>
+          </div>
+        </section>
+        <section class="comp-sec" id="cnet-fold-${dk}-c${c.id}" data-deep="net">
+          <h4 class="sec-title"><span class="n">5</span> Réseaux (bras 1 ∥ bras 2)</h4>
+          <p class="cap">Un graphe par variable MID · liens = objets partagés · AF 2D + spring</p>
+          <div class="net-pair dual" id="cnetpair-${dk}-c${c.id}">
+            <div class="net-pane">
+              <h5 id="cnettitle-${dk}-c${c.id}">Bras 1</h5>
+              <div class="net-legend" id="cnetleg-${dk}-c${c.id}"></div>
+              <div id="cnet-${dk}-c${c.id}" class="plot net-plot"></div>
+            </div>
+            <div class="net-pane" id="cnet2wrap-${dk}-c${c.id}">
+              <h5 id="cnet2title-${dk}-c${c.id}">Bras 2</h5>
+              <div class="net-legend" id="cnet2leg-${dk}-c${c.id}"></div>
+              <div id="cnet2-${dk}-c${c.id}" class="plot net-plot"></div>
+            </div>
+          </div>
+        </section>` : `
         <details class="comp-fold" id="csig-fold-${dk}-c${c.id}" data-deep="sig">
           <summary>Signature A×C / B×C <span class="hint">ouvrir si besoin</span></summary>
           <div class="fold-body">
-            <p class="sig-sub">w<sub>A</sub>×w<sub>C</sub> et w<sub>B</sub>×w<sub>C</sub> (${esc(ax.mode0)} × ${esc(ax.mode2)} · ${esc(ax.mode1)} × ${esc(ax.mode2)})${m.mid2_label?` · bras 2 <b>${esc(m.mid2_label)}</b> : voir §1 (barres) — non replié ici` : ""}</p>
+            <p class="sig-sub">w<sub>A</sub>×w<sub>C</sub> et w<sub>B</sub>×w<sub>C</sub> (${esc(ax.mode0)} × ${esc(ax.mode2)} · ${esc(ax.mode1)} × ${esc(ax.mode2)})</p>
             <div id="csig-${dk}-c${c.id}" class="plot sig-plot"></div>
           </div>
         </details>
         <details class="comp-fold" id="cnet-fold-${dk}-c${c.id}" data-deep="net">
-          <summary>${(m.coupled && c.network2) ? "Réseaux (bras 1 ∥ bras 2)" : "Réseau (co-occurrences facteur B)"} <span class="hint">ouvrir si besoin</span></summary>
+          <summary>Réseau (co-occurrences facteur B) <span class="hint">ouvrir si besoin</span></summary>
           <div class="fold-body">
-            <p class="cap">${(m.coupled && (c.network2 || c.mid2))
-              ? "Un graphe par variable MID du couplé · liens = objets partagés · spatialisation AF 2D + spring"
-              : "Liens = objets du facteur B partagés · AF 2D + spring"}</p>
-            <div class="net-pair${(m.coupled && (c.network2 || c.mid2)) ? " dual" : ""}" id="cnetpair-${dk}-c${c.id}">
+            <p class="cap">Liens = objets du facteur B partagés · AF 2D + spring</p>
+            <div class="net-pair" id="cnetpair-${dk}-c${c.id}">
               <div class="net-pane">
-                <h5 id="cnettitle-${dk}-c${c.id}">Bras 1</h5>
+                <h5 id="cnettitle-${dk}-c${c.id}">Réseau</h5>
                 <div class="net-legend" id="cnetleg-${dk}-c${c.id}"></div>
                 <div id="cnet-${dk}-c${c.id}" class="plot net-plot"></div>
               </div>
-              <div class="net-pane" id="cnet2wrap-${dk}-c${c.id}" ${(c.network2 || (m.coupled && c.mid2)) ? "" : "hidden"}>
-                <h5 id="cnet2title-${dk}-c${c.id}">Bras 2</h5>
-                <div class="net-legend" id="cnet2leg-${dk}-c${c.id}"></div>
-                <div id="cnet2-${dk}-c${c.id}" class="plot net-plot"></div>
-              </div>
             </div>
           </div>
-        </details>
+        </details>`}
         <details class="comp-fold" id="cact-fold-${dk}-c${c.id}" data-deep="actors">
           <summary>${ax.hasUsers ? "Émetteurs &amp; publications" : esc(ax.mode0)+" retenus"} <span class="hint">ouvrir si besoin</span></summary>
           <div class="fold-body">
@@ -1316,7 +1362,10 @@ function resizeModPlots(grain, key){
   const m = poolOf(grain).find(x => x.key === key);
   const ids = ["time","gini","pca","heat","cpca","csim"].map(p => p + "-" + dk);
   (m?.components||[]).forEach(c => {
-    ids.push(`ctime-${dk}-c${c.id}`, `cusers-${dk}-c${c.id}`, `cmid-${dk}-c${c.id}`, `cmid2-${dk}-c${c.id}`, `cnet-${dk}-c${c.id}`);
+    ids.push(
+      `ctime-${dk}-c${c.id}`, `cusers-${dk}-c${c.id}`, `cmid-${dk}-c${c.id}`, `cmid2-${dk}-c${c.id}`,
+      `csig-${dk}-c${c.id}`, `csig2-${dk}-c${c.id}`, `cnet-${dk}-c${c.id}`, `cnet2-${dk}-c${c.id}`
+    );
   });
   ids.forEach(id => {
     const el = document.getElementById(id);
@@ -2376,8 +2425,9 @@ function paintCompDeep(dk, c, col, m, kind){
   if (painted.has(flag)) {
     requestAnimationFrame(() => {
       if (kind==="sig") {
-        const el=document.getElementById(`csig-${dk}-c${c.id}`);
-        if (el) try{ Plotly.Plots.resize(el);}catch(e){}
+        [`csig-${dk}-c${c.id}`, `csig2-${dk}-c${c.id}`].forEach(id => {
+          const el=document.getElementById(id); if (el) try{ Plotly.Plots.resize(el);}catch(e){}
+        });
       } else if (kind==="net") {
         [`cnet-${dk}-c${c.id}`, `cnet2-${dk}-c${c.id}`].forEach(id => {
           const el=document.getElementById(id); if (el) try{ Plotly.Plots.resize(el);}catch(e){}
@@ -2388,7 +2438,17 @@ function paintCompDeep(dk, c, col, m, kind){
   }
   painted.add(flag);
   if (kind === "sig") {
-    paintSpatioSignature(`csig-${dk}-c${c.id}`, c, m.mid_label, col, axisMeta(m));
+    const ax = axisMeta(m);
+    paintSpatioSignature(`csig-${dk}-c${c.id}`, c, m.mid_label, col, ax);
+    // Couplé : 2e signature sur MID₂ × temps bras 2
+    if (m.coupled && (c.mid2||[]).length) {
+      const c2 = Object.assign({}, c, {
+        mid: c.mid2,
+        time: (c.time2 && c.time2.length) ? c.time2 : c.time,
+      });
+      const ax2 = Object.assign({}, ax, { mode1: m.mid2_label || "MID₂" });
+      paintSpatioSignature(`csig2-${dk}-c${c.id}`, c2, m.mid2_label, COLORS[1], ax2);
+    }
   } else if (kind === "net") {
     const net = c.network || {};
     const net2 = c.network2 || null;
@@ -2438,21 +2498,26 @@ function wireCompFolds(grain, key, c, col, m){
   Object.entries(map).forEach(([kind, fold]) => {
     if (!fold || fold.dataset.wired) return;
     fold.dataset.wired = "1";
-    fold.addEventListener("toggle", () => {
-      if (!fold.open) return;
-      paintCompDeep(dk, c, col, m, kind);
-    });
-    // Si l’ancre ouvre déjà le fold
-    fold.querySelector("summary")?.addEventListener("click", () => {}, {once:true});
+    if (fold.tagName === "DETAILS") {
+      fold.addEventListener("toggle", () => {
+        if (!fold.open) return;
+        paintCompDeep(dk, c, col, m, kind);
+      });
+    }
+    // Couplé (SECTION) : paint différé dans showSub(Ck) — évite 5× réseaux au chargement
   });
-  // Liens nav : ouvrir le fold cible
+  // Liens nav : ouvrir le fold cible (simples) ou peindre (couplés)
   const root = document.getElementById(`panel-mod-${dk}`);
   root?.querySelectorAll(`a[href^="#csig-fold-${dk}-c${c.id}"], a[href^="#cnet-fold-${dk}-c${c.id}"], a[href^="#cact-fold-${dk}-c${c.id}"]`)
     .forEach(a => {
-      a.addEventListener("click", (e) => {
+      a.addEventListener("click", () => {
         const id = (a.getAttribute("href")||"").slice(1);
         const fold = document.getElementById(id);
         if (fold && fold.tagName === "DETAILS" && !fold.open) fold.open = true;
+        if (fold && fold.tagName !== "DETAILS") {
+          const kind = fold.dataset.deep;
+          if (kind) paintCompDeep(dk, c, col, m, kind);
+        }
       });
     });
 }
